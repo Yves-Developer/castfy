@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { siteConfig } from "@/config/site";
+
 /**
  * Serves the desktop app's update files (apps/desktop/updater.js) from the
  * GitHub releases:
@@ -15,10 +17,9 @@ import { NextResponse } from "next/server";
  *   download only what changed.
  *
  * A release still in draft on GitHub is never served, so nothing reaches
- * anyone until it is published. Moving where releases live means changing
- * only this file.
+ * anyone until it is published. Where releases live is siteConfig.releasesRepo.
  */
-const REPO = "https://api.github.com/repos/Yves-Developer/castfy";
+const REPO = `https://api.github.com/repos/${siteConfig.releasesRepo}`;
 const UPDATE_FILES = new Set([
   "latest.yml",
   "latest-mac.yml",
