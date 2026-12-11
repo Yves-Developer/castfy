@@ -1,0 +1,55 @@
+To blur sensitive information in a screen recording, put a blur box over it for every moment it's on screen, then export. The hard part is the "every moment": an email in a corner shows up in dozens of frames, and one missed second is enough to leak it. In Castfy you can draw the blur yourself, or ask your coding agent to find the thing and blur it wherever it appears.
+
+## What usually needs blurring
+
+- Email addresses and names, in a header, an avatar menu or a form
+- API keys, tokens and passwords, in settings pages and terminals
+- Customer data: names, addresses, order numbers, payment details
+- Notifications that pop up mid-recording
+- Internal URLs, project names and anything under NDA
+
+## The quick way: ask your agent
+
+Open the recording in Castfy, keep **Edit this video** selected under the change box, and say what to hide:
+
+<Prompt text="Blur my email address everywhere it shows in the video." />
+
+Your agent, Claude Code or OpenCode, then works on the video you already have, without recording it again:
+
+1. **It watches the video.** It reads the recording's steps and looks at frames to find where the email first appears and where it is on screen.
+2. **It adds a blur.** A box over the email, from the moment it shows until it's gone.
+3. **It checks its work.** It looks at the video several times a second across the whole stretch, to make sure the box covers the email in every frame, and fixes it if not.
+
+When it's done, the thread ends with the finished video, and each blur is on the timeline, named after what it hides.
+
+<Note>
+In a test on a Castfy demo of Excalidraw, Claude Code (Haiku) was asked to blur a label on a diagram. It found the frame where the label first shows, added one blur from there to the end and checked it every quarter of a second. The run took 35 seconds and cost about $0.01.
+</Note>
+
+## The manual way: draw it yourself
+
+You can also do it by hand, in the **Blur** tab:
+
+1. Move the playhead to where the information first shows.
+2. Draw a box over it. The blur runs from there to the end of the video.
+3. If the information goes away, move the playhead to that moment and set the blur's end there. **Whole video** covers it from start to finish.
+
+<Shot name="blur" alt="A Typeform answer in a Castfy demo, part of the sentence hidden under a blur box with handles to move and resize it" caption="A blur drawn by hand over part of an answer." />
+
+## Mistakes that leak what you blurred
+
+- **Blurring too late or too early.** Check the frames just before and after. The agent does this for you; by hand, step through the edges of each blur.
+- **A box that's too small.** Leave a margin. A blurred edge that shows the first letters is enough to guess an email.
+- **Things that move.** When the page scrolls, the information moves and the box doesn't. End the blur where the page scrolls and draw a new one where the information moved to, or blur a larger area.
+- **Forgetting the voice or captions.** If the narration reads the email aloud, blurring the screen isn't enough.
+- **Sharing the raw file.** Blurs in Castfy are layers until you export: the recording itself is untouched, so you can undo any of them. Share the exported MP4, not the recording.
+
+## Avoid it in the first place
+
+The safest blur is the one you don't need. Before you record, use a test account with made-up data, close your email and chat, and turn on Do Not Disturb. When your agent records a demo for you, the same rule applies: point it at a demo account. Any password it types is handled as a secret, masked in the video and kept out of the voice.
+
+<FreeDemo post="blur-sensitive-information-in-a-screen-recording" />
+
+Recorded the video yourself? That works too: see [how to record your screen with auto zoom](/blog/record-your-screen-with-auto-zoom), then ask your agent to blur what shouldn't be there.
+
+<TryCastfy post="blur-sensitive-information-in-a-screen-recording" />
