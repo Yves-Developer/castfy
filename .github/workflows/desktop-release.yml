@@ -16,14 +16,11 @@
 # Each target builds on its own runner: castfy0's ffmpeg, Remotion's compositor,
 # rspack and esbuild all install a native binary for the host only.
 #
-# Needs two repository secrets:
-#   CASTFY0_TOKEN   a GitHub token that can read Yves-Developer/castfy0
-#                   (fine-grained, Contents: read-only on that repository,
-#                   with an expiry date).
-#   RELEASES_TOKEN  a GitHub token that can make releases in
-#                   Yves-Developer/castfy-release (fine-grained, Contents:
-#                   read and write on that repository only, with an expiry
-#                   date).
+# Needs one repository secret:
+#   CASTFY0_TOKEN  a fine-grained GitHub token, with an expiry date, that can
+#                  read Yves-Developer/castfy0 (Contents: read-only) and make
+#                  releases in Yves-Developer/castfy-release (Contents: read
+#                  and write).
 #
 # macOS builds are signed and notarized when these secrets are set, and
 # unsigned (right-click → Open the first time) when they are not:
@@ -329,6 +326,6 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-rc') }}
           tag_name: ${{ steps.tag.outputs.name }}
           repository: Yves-Developer/castfy-release
-          token: ${{ secrets.RELEASES_TOKEN }}
+          token: ${{ secrets.CASTFY0_TOKEN }}
           body: Built from Yves-Developer/castfy at ${{ github.sha }}.
           files: installers/*
