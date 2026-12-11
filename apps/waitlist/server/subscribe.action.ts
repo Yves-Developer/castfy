@@ -35,6 +35,9 @@ const PERSONAL_DOMAINS = new Set([
  * The Discord embed for a sign-up: a card with a colored strip, the address,
  * and the company it likely comes from when it is a work address.
  */
+/** The private beta closed on 2026-12-11: sign-ups no longer get a code. */
+const BETA_OPEN = false;
+
 /** The beta code line of the Discord post: what the automatic invite did. */
 const INVITE_LABELS: Record<InviteOutcome["status"], string> = {
   sent: "Sent",
@@ -121,7 +124,9 @@ export async function subscribe(formData: TWaitlistFormSchema) {
       return { success: false, error: response.error };
     }
 
-    const invite = await sendBetaInvite(resend, email);
+    // The private beta is closed: no new codes. Codes already given keep
+    // working (packages/backend/convex/billing.ts).
+    const invite = BETA_OPEN ? await sendBetaInvite(resend, email) : null;
     await announceSignup(email, invite);
     return { success: true };
   } catch (error) {

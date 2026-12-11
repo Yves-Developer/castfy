@@ -89,7 +89,7 @@ const MENU: Entry[] = [
     items: [
       {
         title: "Discord",
-        text: "Talk to the team and the other beta testers",
+        text: "Talk to the team and other Castfy users",
         href: siteConfig.discordUrl,
         icon: <FaDiscord />,
         color: "bg-[#5865F2]",

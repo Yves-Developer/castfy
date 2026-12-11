@@ -48,14 +48,8 @@ export function SiteFooter({ className }: { className?: string }) {
           </p>
           <div className="flex flex-wrap gap-2">
             <DownloadButton size="sm" />
-            <SiteButton
-              arrow
-              external
-              href={siteConfig.waitlistUrl}
-              size="sm"
-              variant="outline"
-            >
-              Join beta
+            <SiteButton arrow href="/#pricing" size="sm" variant="outline">
+              Pricing
             </SiteButton>
           </div>
           <a

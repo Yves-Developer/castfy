@@ -33,12 +33,12 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="The beta">
+      <LegalSection title="Beta codes">
         <p>
-          Castfy is in a private beta. It is still changing, may have bugs, and
-          features may be added, changed or removed. Beta codes are personal:
-          one per person, not to be shared or sold. A code gives unlimited demos
-          until the beta ends; after that, your account can no longer record
+          The private beta is closed: no new beta codes are given out. Codes
+          already given keep working as they did. They are personal: one per
+          person, not to be shared or sold. A code that has an end date stops
+          working then; after that, your account records as on the free plan
           unless you buy Castfy.
         </p>
       </LegalSection>
@@ -63,10 +63,14 @@ export default function TermsPage() {
       <LegalSection title="Plans and payment">
         <ul>
           <li>
-            <strong>Beta:</strong> a personal beta code gives unlimited demos
-            without the watermark while the beta runs. There is no free plan: an
-            account without a beta code or a purchase cannot record, in the
-            Castfy app or by an agent outside it.
+            <strong>Free:</strong> every account can make one demo, with a small
+            Castfy watermark. After that, an account without a purchase or a
+            beta code cannot record, in the Castfy app or by an agent outside
+            it.
+          </li>
+          <li>
+            <strong>Beta:</strong> a beta code given during the private beta
+            gives unlimited demos without the watermark.
           </li>
           <li>
             <strong>Castfy:</strong> a one-time purchase for unlimited demos

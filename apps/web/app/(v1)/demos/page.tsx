@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { DownloadButton } from "@/components/download-button";
 import { SiteButton } from "@/components/site-button";
 import { demos } from "@/config/demos";
-import { siteConfig } from "@/config/site";
 import { GrainPanel } from "@/features/changelog/grain-panel";
 import { DemoGrid } from "@/features/demos/demo-grid";
 import { PageRails } from "@/features/home/patterns";
@@ -37,12 +36,11 @@ export default function DemosPage() {
               <SiteButton
                 arrow
                 className="border-white/45 bg-white/15 text-white shadow-none hover:bg-white/25"
-                external
-                href={siteConfig.waitlistUrl}
+                href="/#pricing"
                 size="sm"
                 variant="outline"
               >
-                Get a beta code
+                Your first demo is free
               </SiteButton>
             </div>
           </div>

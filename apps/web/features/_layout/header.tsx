@@ -74,15 +74,6 @@ export function Header({ hideMenuItems = false }: HeaderProps) {
               >
                 <span className="max-xl:sr-only">Discord</span>
               </SiteButton>
-              <SiteButton
-                arrow
-                external
-                href={siteConfig.waitlistUrl}
-                size="sm"
-                variant="outline"
-              >
-                Join beta
-              </SiteButton>
               <DownloadButton size="sm" />
             </div>
           </>
