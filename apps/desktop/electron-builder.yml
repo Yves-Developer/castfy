@@ -49,6 +49,11 @@ files:
 # <resources>/castfy0-mcp by this hook (not extraResources, which drops its
 # node_modules).
 afterPack: scripts/after-pack.cjs
+# Native modules are not rebuilt for Electron: the only one, uiohook-napi
+# (manual recording's click log), is N-API and ships a prebuilt binary for
+# every platform Castfy builds, which Electron loads as it is. Rebuilding it
+# from source needs each system's headers (X11 on Linux) for nothing.
+npmRebuild: false
 # Notarizes and staples, with retries (see the script).
 afterSign: scripts/notarize.cjs
 
