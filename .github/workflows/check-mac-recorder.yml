@@ -1,0 +1,45 @@
+# Temporary: compiles the native macOS recorder and tries a short recording.
+name: Check mac recorder
+
+on:
+  push:
+    branches: [ci/check-mac-recorder]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcrun swiftc --version
+      - name: Build (universal)
+        working-directory: apps/desktop
+        run: |
+          node scripts/build-mac-recorder.mjs
+          lipo -info build/native/castfy-screen-recorder
+      - name: Bad arguments give a JSON error
+        working-directory: apps/desktop
+        run: |
+          set +e
+          out=$(build/native/castfy-screen-recorder --width 100 --height 100)
+          code=$?
+          echo "exit=$code output=$out"
+          echo "$out" | grep -q '"event":"error"'
+      - name: Record 4 seconds
+        working-directory: apps/desktop
+        run: |
+          set +e
+          mkfifo cmd
+          (sleep 4; echo pause; sleep 1; echo resume; sleep 2; echo stop) > cmd &
+          build/native/castfy-screen-recorder --display 0 --out "$RUNNER_TEMP/test.mp4" \
+            --width 1280 --height 720 --exclude-pid $$ < cmd
+          echo "exit=$?"
+          ls -l "$RUNNER_TEMP/test.mp4" || true
+          mdls -name kMDItemDurationSeconds -name kMDItemPixelWidth "$RUNNER_TEMP/test.mp4" || true
