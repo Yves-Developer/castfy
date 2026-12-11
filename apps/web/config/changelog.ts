@@ -29,6 +29,44 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    id: "v1-0-3",
+    version: "1.0.3",
+    date: "2026-12-11",
+    title: "Record your own screen, and let your agent edit the video",
+    summary:
+      "Record any app yourself and Castfy turns it into a demo, with the waiting cut and zooms on your clicks. Ask your agent to edit a video without recording it again.",
+    changes: [
+      {
+        kind: "New",
+        text: "Record your screen: pick a display, count down from 3, and record any app, not only a browser. A small bar lets you stop, pause, restart or throw the take away.",
+      },
+      {
+        kind: "New",
+        text: "Your recording opens in the studio like an agent's: the waiting is cut, and it zooms in on your clicks and typing. Castfy only notes that you typed, never what.",
+      },
+      {
+        kind: "New",
+        text: "Edit this video: ask your agent to blur something, like an email or a key, and it finds where it shows and blurs it, without recording again. Works with Claude Code and OpenCode.",
+      },
+      {
+        kind: "New",
+        text: "Add zoom on the timeline puts a zoom at the playhead, on any recording.",
+      },
+      {
+        kind: "Improved",
+        text: "Blurs are layers on their own track, named after what they hide, and each can be removed.",
+      },
+      {
+        kind: "Improved",
+        text: "Each agent run ends with the finished video in the thread, ready to open in the Video tab.",
+      },
+      {
+        kind: "Fixed",
+        text: "The agent picker under the Agent view and the one in the sidebar always show the same agent.",
+      },
+    ],
+  },
+  {
     id: "v1-0-2",
     version: "1.0.2",
     date: "2026-11-28",
