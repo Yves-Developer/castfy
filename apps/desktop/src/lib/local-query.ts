@@ -96,6 +96,7 @@ async function mutation<T = any>(ref: FunctionRef, args: Args): Promise<T> {
         previousSteps: Array.isArray(args.previousSteps)
           ? args.previousSteps.map(String)
           : null,
+        ...(args.mode === 'edit' ? { mode: 'edit' as const } : {}),
       });
       if (!result.ok) {
         if (result.limitReached) showRunLimit(result.limit ?? null);
@@ -201,18 +202,22 @@ function listenToRuns(): void {
     }
   });
 
-  bridge.onDone(async ({ code, error, hint, sessionId, cancelled, limitReached }) => {
+  bridge.onDone(async ({ code, error, hint, sessionId, cancelled, limitReached, edited }) => {
     if (limitReached) showRunLimit(limitReached);
     setLive({ sessionId: null, step: null });
     const recorded = liveSessionId;
     liveSessionId = null;
     if (cancelled) {
-      push('error', 'You stopped the recording.');
+      push('error', edited ? 'You stopped the edit.' : 'You stopped the recording.');
       return;
     }
     if (code !== 0 || error) {
       // The agent's own words, plus context when we recognised the situation.
-      push('error', [error, hint].filter(Boolean).join(' ') || `The recording failed (exit ${code}).`);
+      push(
+        'error',
+        [error, hint].filter(Boolean).join(' ') ||
+          (edited ? `The edit failed (exit ${code}).` : `The recording failed (exit ${code}).`)
+      );
       return;
     }
 
@@ -225,7 +230,7 @@ function listenToRuns(): void {
       push('error', 'The run finished but its recording could not be found.');
       return;
     }
-    push('completed', 'Recording complete.', payload);
+    push('completed', edited ? 'Edit applied.' : 'Recording complete.', payload);
   });
 }
 

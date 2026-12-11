@@ -9,11 +9,15 @@ import {
   BaseWindow,
   BrowserWindow,
   clipboard,
+  desktopCapturer,
   dialog,
+  globalShortcut,
   ipcMain,
   net,
   protocol,
+  screen,
   shell,
+  systemPreferences,
   WebContentsView,
 } from 'electron';
 import chokidar from 'chokidar';
@@ -44,9 +48,11 @@ import {
   spawnOptionsForRun,
 } from './platform.js';
 import { devtoolsEndpoint, openRecordingWindow, sanitizeInput } from './recording-window.js';
-import { readZoomTrack, saveZoomOff } from './zoom-track.js';
+import { addZoom, readZoomTrack, saveZoomOff } from './zoom-track.js';
 import { Updater } from './updater.js';
 import { Analytics } from './analytics.js';
+import { registerManualRecording } from './manual-recording.js';
+import { getVideoMetadata } from '@remotion/renderer';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -237,6 +243,8 @@ async function readSession(root, name) {
     rec.completedAt = meta.completedAt;
     rec.summary = meta.summary;
     rec.stepCount = meta.steps?.length ?? 0;
+    // Recorded by the user on their own screen (manual-recording.js).
+    if (meta.manual) rec.manual = true;
     rec.status = 'complete';
   } catch {
     // No steps.json yet: still running, or it died before packaging.
@@ -1276,6 +1284,10 @@ ipcMain.handle('media:saveZoomOff', async (_e, sessionId, offMs) => {
   const dir = resolveWithin(libraryRoot(), sessionId);
   return dir ? saveZoomOff(dir, offMs) : null;
 });
+ipcMain.handle('media:addZoom', async (_e, sessionId, atMs) => {
+  const dir = resolveWithin(libraryRoot(), sessionId);
+  return dir ? addZoom(dir, atMs) : null;
+});
 /**
  * Deletes a project. Its recording goes to the system Trash, not straight off
  * the disk, so a mistaken delete can still be undone from there.
@@ -1819,6 +1831,25 @@ async function pickRunRecording(sessionIds) {
 
 ipcMain.handle('demo:compose', (_e, input) => composePrompt(input));
 
+/** The user records their own screen; see manual-recording.js. */
+registerManualRecording({
+  electron: { app, BrowserWindow, desktopCapturer, ipcMain, screen, systemPreferences, globalShortcut },
+  dirname,
+  libraryRoot,
+  mcpEntry,
+  // Through `projects` as it is when called: it is replaced once the app is ready.
+  projects: {
+    get: (id) => projects.get(id),
+    linkSession: (id, sessionId) => projects.linkSession(id, sessionId),
+    setEditor: (id, editor) => projects.setEditor(id, editor),
+  },
+  getWin: () => win,
+  send: (channel, payload) => ui?.send(channel, payload),
+  isBusy: () => Boolean(running),
+  blocked: recordingBlocked,
+  analytics: { capture: (...args) => analytics?.capture(...args) },
+});
+
 /** Opens the agent's own login in a terminal; see agent-auth.js. */
 ipcMain.handle('agent:login', async (_e, agentId) => {
   const id = agentId ?? (await pickAgent(settings.state.activeAgent));
@@ -1840,8 +1871,111 @@ ipcMain.handle('demo:copy', (_e, input) => {
   return true;
 });
 
+/** castfy_edit's server: edit-mcp.mjs beside main.js, run like castfy0. */
+function editServer(editFile) {
+  const launch = mcpLaunch({ packaged: app.isPackaged, execPath: process.execPath });
+  return {
+    command: launch.command,
+    entry: path.join(dirname, 'edit-mcp.mjs'),
+    env: { ...launch.env, CASTFY_EDIT_FILE: editFile },
+  };
+}
+
+/** The MCP config a Claude Code edit run gets castfy_edit from, and only it. */
+async function writeEditMcpConfig(file, editFile) {
+  const srv = editServer(editFile);
+  const body = { mcpServers: { castfy_edit: { type: 'stdio', command: srv.command, args: [srv.entry], env: srv.env } } };
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, `${JSON.stringify(body, null, 2)}\n`, 'utf8');
+  return file;
+}
+
+/** What an OpenCode edit run gets on top of the user's config. */
+function openCodeEditConfig(editFile) {
+  const srv = editServer(editFile);
+  return {
+    mcp: { castfy_edit: { type: 'local', command: [srv.command, srv.entry], environment: srv.env, enabled: true } },
+    permission: { 'castfy_edit_*': 'allow' },
+  };
+}
+
+/** The edit file an edit run's castfy_edit server reads and writes (edit-mcp.mjs). */
+const EDIT_FILE = 'agent-edit.json';
+/** The MCP config a Claude Code edit run gets castfy_edit from. */
+const EDIT_MCP_CONFIG = 'castfy-edit-run-mcp.json';
+
+/** The finished video's file, as the studio plays it (src/lib/projects.ts bestVideo). */
+const RESULT_FILES = ['demo-with-audio-clean.mp4', 'demo-with-audio.mp4', 'demo-clean.webm', 'demo.webm', 'demo.mp4'];
+
+/**
+ * What an edit run works on: the finished video, its length and size, the
+ * clips and voice lines with their times, and the project's blur boxes. Times
+ * are only given when they are in the finished video's own clock, which is
+ * so for the segment recorder's demo.mp4.
+ */
+async function writeEditFile(project, session) {
+  const dir = path.join(libraryRoot(), session.id);
+  let file = null;
+  for (const name of RESULT_FILES) {
+    if (await exists(path.join(dir, name))) {
+      file = name;
+      break;
+    }
+  }
+  if (!file) throw new Error('This demo has no finished video to edit yet.');
+  const video = path.join(dir, file);
+  const meta = await getVideoMetadata(video);
+  const timed = file === 'demo.mp4';
+  const timeline = session.timeline ?? {};
+  const edit = {
+    video,
+    durationMs: Math.round((meta.durationInSeconds ?? 0) * 1000),
+    width: meta.width,
+    height: meta.height,
+    steps: timed
+      ? (timeline.clips ?? []).map((c, i) => ({
+          n: i + 1,
+          label: c.label,
+          from_s: Math.round(c.startMs) / 1000,
+          to_s: Math.round(c.endMs) / 1000,
+        }))
+      : (session.steps ?? []).map((st, i) => ({ n: i + 1, action: st.action, description: st.description })),
+    narration: timed
+      ? (timeline.narration ?? []).map((n) => ({
+          from_s: Math.round(n.startMs) / 1000,
+          to_s: Math.round(n.endMs) / 1000,
+          text: n.text,
+        }))
+      : [],
+    blurs: Array.isArray(project.editor?.blurs) ? project.editor.blurs : [],
+  };
+  const target = path.join(dir, EDIT_FILE);
+  await fs.writeFile(target, `${JSON.stringify(edit, null, 2)}\n`);
+  return target;
+}
+
+/** The prompt for an edit run: change the finished video, never record again. */
+function composeEditPrompt(request) {
+  return [
+    'Edit a finished product demo video with the castfy_edit tools. Do not record anything.',
+    '',
+    `What to change: ${request}`,
+    '',
+    'Start with video_info. Then use look to find what to change and where it is on each',
+    'screen, zooming in with region to read small text. To hide something, add a blur box',
+    'per screen with blur_add: when the page scrolls, zooms or changes layout the thing',
+    'moves, so cover each layout with its own box, overlapping a little in time at the change,',
+    'and pad boxes a little beyond the text. Then run check over the whole stretch at 0.25s',
+    'steps and fix any frame where something readable shows outside a box.',
+    'Keep the boxes the user already has unless asked to change them.',
+    'Finish with one short sentence on what you changed.',
+  ].join('\n');
+}
+
 ipcMain.handle('demo:run', async (_e, input) => {
   if (running) return { ok: false, error: 'A demo is already running.' };
+  /** A change to the finished video, made with castfy_edit, instead of a new take. */
+  const editing = input?.mode === 'edit';
 
   // Whichever agent the user chose in onboarding, falling back to any that is
   // installed so an uninstall does not permanently break the Run button.
@@ -1855,34 +1989,57 @@ ipcMain.handle('demo:run', async (_e, input) => {
 
   // No plan: say so before the agent spends any of the user's
   // subscription on a run castfy0 would refuse.
-  const blocked = await recordingBlocked();
-  if (blocked) return blocked;
-
-  // Without the browser the agent would start, connect, and fail on its first
-  // castfy0_start — a minute in. Saying so up front is kinder.
-  const browsers = await browserStatus({ mcpEntry: mcpEntry(), browsersPath: browsersPath() });
-  if (!browsers.ready) {
-    return { ok: false, error: 'The recording browser is not installed yet. Finish setup first.' };
+  // An edit run works on a project's finished video, with castfy_edit only.
+  let editProject = null;
+  let editSession = null;
+  let editFile = null;
+  if (editing) {
+    if (!['claude-code', 'opencode'].includes(agentId)) {
+      return { ok: false, error: 'Editing a finished demo works with Claude Code and OpenCode for now.' };
+    }
+    editProject = projects.get(input.projectId);
+    editSession = editProject?.sessionId ? await getSession(editProject.sessionId) : null;
+    if (!editSession) return { ok: false, error: 'This project has no recording to edit.' };
+    try {
+      editFile = await writeEditFile(editProject, editSession);
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
   }
 
-  // castfy0 asks the backend before it records, with the key kept next to
-  // the library; if making it failed earlier (offline), try again now.
-  await account?.ensureRecorderKey().catch(() => {});
+  if (!editing) {
+    const blocked = await recordingBlocked();
+    if (blocked) return blocked;
 
-  const prompt = composePrompt(input);
-  // Claude Code gets castfy0 straight from this file (see writeRunMcpConfig).
+    // Without the browser the agent would start, connect, and fail on its first
+    // castfy0_start — a minute in. Saying so up front is kinder.
+    const browsers = await browserStatus({ mcpEntry: mcpEntry(), browsersPath: browsersPath() });
+    if (!browsers.ready) {
+      return { ok: false, error: 'The recording browser is not installed yet. Finish setup first.' };
+    }
+
+    // castfy0 asks the backend before it records, with the key kept next to
+    // the library; if making it failed earlier (offline), try again now.
+    await account?.ensureRecorderKey().catch(() => {});
+  }
+
+  const prompt = editing ? composeEditPrompt(input.change ?? input.goal ?? '') : composePrompt(input);
+  // Claude Code gets castfy0 (or castfy_edit) straight from this file (see writeRunMcpConfig).
   const mcpConfig =
-    agentId === 'claude-code'
-      ? await writeRunMcpConfig(
-          path.join(app.getPath('userData'), RUN_MCP_CONFIG),
-          expectedRegistration()
-        ).catch(() => null)
-      : null;
+    agentId !== 'claude-code'
+      ? null
+      : editing
+        ? await writeEditMcpConfig(path.join(app.getPath('userData'), EDIT_MCP_CONFIG), editFile).catch(() => null)
+        : await writeRunMcpConfig(
+            path.join(app.getPath('userData'), RUN_MCP_CONFIG),
+            expectedRegistration()
+          ).catch(() => null);
   const model = modelFor(settings.state, agentId);
   const command = await buildCommand(agentId, {
     allowUnsandboxed: Boolean(settings.state.allowUnsandboxed),
     mcpConfig,
     model,
+    allowedTools: editing ? 'mcp__castfy_edit' : 'mcp__castfy0',
   });
   if (!command) return { ok: false, error: `${agentId} is no longer installed.` };
 
@@ -1910,7 +2067,7 @@ ipcMain.handle('demo:run', async (_e, input) => {
     } catch {
       own = {};
     }
-    const ours = openCodeRunConfig(expectedRegistration());
+    const ours = editing ? openCodeEditConfig(editFile) : openCodeRunConfig(expectedRegistration());
     env.OPENCODE_CONFIG_CONTENT = JSON.stringify({
       ...own,
       mcp: { ...(own.mcp ?? {}), ...ours.mcp },
@@ -1935,7 +2092,7 @@ ipcMain.handle('demo:run', async (_e, input) => {
 
   // The browser castfy0 records in: a view inside Castfy's window, shown in
   // the studio. Without the DevTools endpoint castfy0 launches its own browser.
-  const endpoint = await devtoolsEndpoint(app.getPath('userData'));
+  const endpoint = editing ? null : await devtoolsEndpoint(app.getPath('userData'));
   closeRecording();
   recording = endpoint
     ? await openRecordingWindow({
@@ -1951,7 +2108,9 @@ ipcMain.handle('demo:run', async (_e, input) => {
     env.CASTFY0_HOST_CDP = endpoint;
     env.CASTFY0_HOST_PAGE = recording.marker;
   }
-  await writeHostFile({ endpoint: recording ? endpoint : null, marker: recording?.marker, voice: input.voice });
+  if (!editing) {
+    await writeHostFile({ endpoint: recording ? endpoint : null, marker: recording?.marker, voice: input.voice });
+  }
 
   // A .cmd shim runs through the shell, with its paths quoted (agentSpawn).
   const launch = agentSpawn(command.binary, command.args);
@@ -1974,8 +2133,12 @@ ipcMain.handle('demo:run', async (_e, input) => {
   // Opened here and closed on exit, so a folder that appears in between can be
   // attributed to this run and a crash leaves a record instead of a folder that
   // reads as "recording" forever.
-  const run = runs.start({ url: input.url, goal: input.goal, projectId: input.projectId ?? null });
-  analytics?.capture('demo_started', {
+  const run = runs.start({
+    url: input.url ?? editSession?.startUrl ?? '',
+    goal: editing ? `Edit: ${input.change ?? ''}` : input.goal,
+    projectId: input.projectId ?? null,
+  });
+  analytics?.capture(editing ? 'demo_edit_started' : 'demo_started', {
     agent: agentId,
     voice: Boolean(input.voice),
     model: model ?? 'default',
@@ -2015,17 +2178,22 @@ ipcMain.handle('demo:run', async (_e, input) => {
    * and this is what the user is told.
    */
   let agentFailure = null;
+  /** An edit joins the demo's earlier thread: its ids are made its own. */
+  const ownIds = (events) => (editing ? events.map((e) => ({ ...e, id: `${run.id}:${e.id}` })) : events);
   const sendAgent = (events, reset = false) => {
-    if (reset || events.length > 0) send('demo:agent', { runId: run.id, reset, events });
+    if (reset || events.length > 0) send('demo:agent', { runId: run.id, reset, events: ownIds(events) });
   };
   const prompt0 = {
     kind: 'prompt',
     id: 'prompt',
     t: Date.now(),
-    text: [input.goal, input.change ? `Change: ${input.change}` : null].filter(Boolean).join('\n\n'),
-    url: input.url,
+    text: editing
+      ? (input.change ?? '')
+      : [input.goal, input.change ? `Change: ${input.change}` : null].filter(Boolean).join('\n\n'),
+    url: editing ? undefined : input.url,
   };
-  sendAgent([prompt0], true);
+  // An edit carries on the demo's own thread, as the next message in it.
+  sendAgent([prompt0], !editing);
   /** What readResult, failure explanations and the problem report read. */
   const agentOutput = () => {
     if (agentStream instanceof ClaudeStream) {
@@ -2057,6 +2225,11 @@ ipcMain.handle('demo:run', async (_e, input) => {
         : (command.readResult?.(stdout) ?? null);
     if (result?.text) send('demo:log', `${result.text}\n`);
     const said = result ? result.text : stdout;
+
+    if (editing) {
+      await settleEdit({ code, error, result, said });
+      return;
+    }
 
     // Agents explain themselves on stdout as often as stderr.
     const explained =
@@ -2125,7 +2298,51 @@ ipcMain.handle('demo:run', async (_e, input) => {
     });
   };
 
-  send('demo:log', `$ ${command.label} — starting recording…\n\n`);
+  /**
+   * The end of an edit run: the agent's blur boxes become the project's, the
+   * thread gets this run appended, and the studio is told the edit is done.
+   */
+  const settleEdit = async ({ code, error, result, said }) => {
+    const cancelled = stoppedByUser;
+    stoppedByUser = false;
+    const dir = path.join(libraryRoot(), editSession.id);
+    let message = error ?? null;
+    if (!message && !cancelled && (code !== 0 || result?.isError)) {
+      message = explainAgentFailure({ code, stdout: said, stderr })?.message ?? 'The edit did not finish.';
+    }
+    try {
+      const edit = JSON.parse(await fs.readFile(editFile, 'utf8'));
+      const project = projects.get(editProject.id);
+      if (project && Array.isArray(edit.blurs)) {
+        projects.setEditor(project.id, { ...(project.editor ?? {}), blurs: edit.blurs });
+      }
+    } catch {
+      message ??= 'Castfy could not read the edit.';
+    }
+    runs.finish({ code, error: message });
+    analytics?.capture(cancelled ? 'demo_edit_cancelled' : message ? 'demo_edit_failed' : 'demo_edit_finished', {
+      agent: agentId,
+      duration_s: Math.round((Date.now() - run.startedAt) / 1000),
+    });
+    const earlier = (await readAgentLog(dir)) ?? [];
+    await saveAgentLog(dir, [...earlier, ...ownIds([prompt0, ...agentStream.all()])]).catch(() => {});
+    await saveAgentOutput(app.getPath('userData'), { label: command.label, code, stdout, stderr }, LAST_RUN_OUTPUT).catch(
+      () => {}
+    );
+    ui?.send('library:changed');
+    send('demo:done', {
+      cancelled,
+      code,
+      error: message,
+      hint: null,
+      edited: true,
+      runId: run.id,
+      projectId: run.projectId,
+      sessionId: editSession.id,
+    });
+  };
+
+  send('demo:log', `$ ${command.label} — ${editing ? 'editing the demo' : 'starting recording'}…\n\n`);
   running.stdout.on('data', (d) => {
     const chunk = d.toString();
     sendAgent(agentStream.push(chunk));

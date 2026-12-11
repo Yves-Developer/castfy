@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "@castfy/ui/lib/utils";
 import {
+  EyeOffIcon,
   FilmIcon,
   MicIcon,
   MinusIcon,
@@ -95,6 +96,9 @@ export default function StudioTimelines({
   const totalMs = timeline?.totalDurationMs ?? 0;
   const videoUrl = useBackgroundStore((s) => s.generatedVideoUrl);
   const zoom = useZoomEdits(sessionId);
+  /** The blur boxes, drawn or placed by the agent: a layer each, in finished-video time. */
+  const blurs = useBackgroundStore((s) => s.blurs);
+  const removeBlur = useBackgroundStore((s) => s.removeBlur);
 
   /** The clips of the video track: a segment recording's, else one per step. */
   const clips = useMemo(() => {
@@ -228,6 +232,17 @@ export default function StudioTimelines({
               Restore {zoom.removed} zoom{zoom.removed === 1 ? "" : "s"}
             </button>
           ) : null}
+          {zoom.available ? (
+            <button
+              className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[#6d57e8] hover:bg-black/5 dark:text-[#9b8cff] dark:hover:bg-white/5"
+              onClick={() => zoom.add(progress * totalMs)}
+              title="Zoom in at the playhead, on where you last clicked"
+              type="button"
+            >
+              <ZoomInIcon className="size-3" />
+              Add zoom
+            </button>
+          ) : null}
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -269,6 +284,9 @@ export default function StudioTimelines({
             <TrackHeader color={TOOL.neutral} height={VIDEO_H} icon={<FilmIcon />} label="Video" />
             {zoom.available ? (
               <TrackHeader color={TOOL.zoom} height={LANE_H} icon={<ZoomInIcon />} label="Zoom" />
+            ) : null}
+            {blurs.length > 0 ? (
+              <TrackHeader color={TOOL.blur} height={LANE_H} icon={<EyeOffIcon />} label="Blur" />
             ) : null}
             {timeline.narration.length > 0 ? (
               <>
@@ -319,6 +337,22 @@ export default function StudioTimelines({
                       onRemove={() => zoom.remove(shot)}
                       scale={shot.scale}
                       width={pct(shotEndMs(shot) - shot.startMs)}
+                    />
+                  ))}
+                </Lane>
+              ) : null}
+
+              {blurs.length > 0 ? (
+                <Lane height={LANE_H}>
+                  {blurs.map((box, i) => (
+                    <LayerClip
+                      color="bg-[#ff5c8a] hover:bg-[#ff7299]"
+                      key={box.id}
+                      label={box.label ? `Blur ${i + 1} · ${box.label}` : `Blur ${i + 1}`}
+                      left={pct(box.startMs)}
+                      onRemove={() => removeBlur(box.id)}
+                      removeLabel={`Remove blur ${i + 1}`}
+                      width={pct(box.endMs - box.startMs)}
                     />
                   ))}
                 </Lane>
@@ -577,6 +611,48 @@ function ZoomClip({
   );
 }
 
+/** A layer over the video (a blur box) for a stretch of time, removable. */
+function LayerClip({
+  left,
+  width,
+  label,
+  color,
+  onRemove,
+  removeLabel,
+}: {
+  left: number;
+  width: number;
+  label: string;
+  color: string;
+  onRemove: () => void;
+  removeLabel: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "group/layer absolute inset-y-[3px] flex items-center overflow-hidden rounded-[4px] px-1.5 text-[10px] text-white transition-colors",
+        color
+      )}
+      style={{ left: `${left}%`, width: `${Math.max(0.5, width)}%` }}
+      title={label}
+    >
+      <span className="truncate">{label}</span>
+      <button
+        aria-label={removeLabel}
+        className="absolute top-1/2 right-0.5 hidden size-3.5 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/70 group-hover/layer:flex"
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove();
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+        type="button"
+      >
+        <XIcon className="size-2.5" strokeWidth={3} />
+      </button>
+    </div>
+  );
+}
+
 /** A voiceover line, drawn as its waveform. */
 function VoiceClip({
   left,
@@ -694,6 +770,21 @@ function useZoomEdits(sessionId: string | null | undefined) {
     removed,
     remove: (shot: Shot) => save([...offMs, ...shot.eventMs]),
     restore: () => save([]),
+    add: (atMs: number) => {
+      if (!sessionId) {
+        return;
+      }
+      bridge
+        .addZoom?.(sessionId, atMs)
+        .then((saved) => {
+          if (saved) {
+            setZoomTrack(saved);
+          }
+        })
+        .catch(() => {
+          // Nothing added; the track stays as it was.
+        });
+    },
   };
 }
 

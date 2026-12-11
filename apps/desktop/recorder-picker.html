@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>Choose a screen</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --brand: #0099ff;
+    --brand-hover: #1aa3ff;
+    --bar: rgba(24, 24, 27, 0.9);
+    --line: rgba(255, 255, 255, 0.12);
+    --muted: rgba(245, 245, 247, 0.6);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body {
+    height: 100%;
+    background: transparent;
+    color: #f5f5f7;
+    font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+    cursor: default;
+  }
+
+  /* The display under the pointer is tinted in Castfy blue, with its name,
+     size and the Start button in the middle; the others stay clear. */
+  #tint {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(120% 90% at 50% 45%, rgba(0, 153, 255, 0.28), rgba(0, 72, 140, 0.42)),
+      rgba(6, 12, 24, 0.35);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+  #tint::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    border: 3px solid var(--brand);
+  }
+  #center {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    pointer-events: none;
+  }
+  body.over #tint { opacity: 1; }
+  body.over #center { opacity: 1; transform: none; pointer-events: auto; }
+
+  #name {
+    font: 700 40px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, system-ui, sans-serif;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  }
+  #size {
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  }
+  #start {
+    margin-top: 16px;
+    height: 48px;
+    padding: 0 22px 0 18px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--brand);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(0, 153, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transition: background 0.12s, transform 0.12s;
+  }
+  #start:hover { background: var(--brand-hover); }
+  #start:active { transform: scale(0.98); }
+  #start .rec {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    display: grid;
+    place-items: center;
+  }
+  #start .rec::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+  #start kbd {
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* The toolbar, at the bottom of the display the picker opened on. */
+  #toolbar {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+    height: 64px;
+    padding: 0 10px;
+    border-radius: 16px;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    background: var(--bar);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 0.5px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.7), 0 18px 50px rgba(0, 0, 0, 0.45);
+  }
+  body.main #toolbar { display: flex; }
+  .sep { width: 0.5px; height: 36px; background: var(--line); margin: 0 6px; }
+  #close {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 0;
+    background: #f5f5f7;
+    color: #18181b;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    margin: 0 6px;
+  }
+  #close:hover { background: #fff; }
+  #close svg { width: 12px; height: 12px; }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 8px 0 4px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .brand .mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: #0a0a0a;
+    border: 0.5px solid rgba(255, 255, 255, 0.18);
+    display: grid;
+    place-items: center;
+  }
+  .brand .mark svg { width: 13px; height: 13px; color: #fff; }
+  .mode {
+    width: 72px;
+    height: 52px;
+    border-radius: 10px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 11.5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .mode svg { width: 24px; height: 24px; }
+  .mode.on { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  .status {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #fff;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .status svg { width: 20px; height: 20px; color: var(--brand); flex: none; }
+  .status small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 1px; }
+  .status.off svg { color: #ffd60a; }
+</style>
+</head>
+<body>
+  <div id="tint"></div>
+
+  <div id="center">
+    <div id="name">Your screen</div>
+    <div id="size"></div>
+    <button id="start" type="button"><span class="rec"></span>Start recording<kbd>↵</kbd></button>
+  </div>
+
+  <div id="toolbar">
+    <button aria-label="Close" id="close" title="Close (Esc)" type="button">
+      <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.4" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
+    </button>
+    <div class="sep"></div>
+    <div class="mode on">
+      <svg fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><rect height="13" rx="2.5" width="18" x="3" y="4.5" /><path d="M8.5 20.5h7" stroke-linecap="round" /></svg>
+      Display
+    </div>
+    <div class="sep"></div>
+    <div class="status" id="zoom">
+      <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5M10.5 8v5M8 10.5h5" /></svg>
+      <div><span id="zoomTitle">Auto-zoom on</span><small id="zoomNote">Follows your clicks and typing</small></div>
+    </div>
+    <div class="sep"></div>
+    <div class="brand">
+      <span class="mark"><svg fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 16 16"><path d="M14.6 1.4 1.6 6.6l5.3 1.6 2.2 6.4z" /></svg></span>
+      Castfy
+    </div>
+  </div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+  $('name').textContent = q.get('name') || 'Your screen';
+  $('size').textContent = [
+    q.get('width') && q.get('height') ? `${q.get('width')}×${q.get('height')}` : null,
+    '30 FPS',
+  ]
+    .filter(Boolean)
+    .join(' • ');
+  if (q.get('inputLog') === '0') {
+    $('zoom').classList.add('off');
+    $('zoomTitle').textContent = 'Auto-zoom off';
+    $('zoomNote').textContent = 'Turn on Accessibility for Castfy';
+  }
+  if (q.get('focused') === '1') document.body.classList.add('main', 'over');
+
+  const pick = () => window.picker.pick(q.get('source'));
+  $('start').onclick = pick;
+  $('close').onclick = () => window.picker.cancel();
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') window.picker.cancel();
+    if (e.key === 'Enter') pick();
+  });
+  // Only the display under the pointer is tinted.
+  document.addEventListener('mouseenter', () => document.body.classList.add('over'));
+  document.addEventListener('mouseleave', () => {
+    if (q.get('count') !== '1') document.body.classList.remove('over');
+  });
+  document.addEventListener('mousemove', () => document.body.classList.add('over'), { once: true });
+</script>
+</body>
+</html>

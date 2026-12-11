@@ -21,6 +21,7 @@ import {
   ArrowUpIcon,
   LinkIcon,
   Loader2,
+  MonitorIcon,
   SquareIcon,
   TerminalIcon,
   Volume1Icon,
@@ -41,7 +42,7 @@ import type {
   SseHandlers,
 } from "@/types";
 import { AnswerCard } from "./answer";
-import { ChangeTake, lastRunFor } from "./change";
+import { type ChangeMode, ChangeTake, lastRunFor } from "./change";
 import {
   followJob,
   forgetActiveJob,
@@ -51,6 +52,7 @@ import {
   readActiveJobId,
 } from "./generate";
 import { callForStep, useAgentLog } from "../../agent-thread/agent-log";
+import { useStageView } from "../../agent-thread/stage-view";
 import { useAgentModel } from "../../agent-thread/agent-models";
 import { SelectModel } from "./models";
 import { describeAction, PackagingProgress, StepsTimeline } from "./step";
@@ -87,6 +89,12 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
   const [question, setQuestion] = useState<InputRequest | null>(null);
   /** What to change in a new take, typed after a recording finishes. */
   const [changeDraft, setChangeDraft] = useState("");
+  /** Whether a change edits the finished video or records a new take. */
+  const [changeMode, setChangeMode] = useState<ChangeMode>("edit");
+  /** The run going on is the user recording their screen, not an agent. */
+  const [manual, setManual] = useState(false);
+  /** The recording on show is one you made of your own screen. */
+  const [ownTake, setOwnTake] = useState(false);
   const changeInput = useRef<HTMLTextAreaElement>(null);
 
   // Shared by a fresh submit and by reattaching after a refresh, so both paths
@@ -151,7 +159,10 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
       if (slug) {
         bridge
           .project(slug)
-          .then((project) => finishedRecording(project?.sessionId))
+          .then((project) => {
+            setOwnTake(Boolean(project?.session?.manual));
+            return finishedRecording(project?.sessionId);
+          })
           .then((recording) => {
             if (!abandoned && recording?.status === "completed") {
               handlers.onCompleted({
@@ -197,8 +208,92 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
     };
   }, [handlers, slug]);
 
+  // A screen recording of this project: its progress, then its result.
+  useEffect(
+    () =>
+      bridge.onManualState?.((state) => {
+        if ((state.projectId ?? "") !== (slug ?? "")) {
+          return;
+        }
+        if (state.status === "countdown" || state.status === "recording") {
+          setManual(true);
+          setStatus("generating");
+          setSteps([]);
+          setStages([]);
+          setErrorMessage("");
+          setCurrentStatusMessage(
+            state.status === "countdown" ? "Get ready: recording in 3 seconds…" : "Recording your screen…"
+          );
+        } else if (state.status === "processing") {
+          setCurrentStatusMessage("Cutting the waiting and finding your clicks…");
+        } else if (state.status === "done") {
+          setManual(false);
+          setOwnTake(true);
+          finishedRecording(state.sessionId)
+            .then((recording) => {
+              if (!recording) {
+                throw new Error("missing");
+              }
+              handlers.onCompleted({
+                steps: recording.steps as AgentStep[],
+                videoUrl: recording.videoUrl,
+                videos: recording.videos,
+              });
+            })
+            .catch(() => handlers.onError("The recording finished but could not be opened."));
+        } else if (state.status === "cancelled") {
+          setManual(false);
+          setStatus("idle");
+          // Discarded: back to the recording this project already had, if any.
+          if (slug) {
+            bridge
+              .project(slug)
+              .then((project) => {
+                setOwnTake(Boolean(project?.session?.manual));
+                return finishedRecording(project?.sessionId);
+              })
+              .then((recording) => {
+                if (recording?.status === "completed") {
+                  handlers.onCompleted({
+                    steps: recording.steps as AgentStep[],
+                    videoUrl: recording.videoUrl,
+                    videos: recording.videos,
+                    usage: recording.usage,
+                  });
+                }
+              })
+              .catch(() => {
+                // Nothing to go back to; the form stays.
+              });
+          }
+        } else if (state.status === "error") {
+          setManual(false);
+          handlers.onError(state.error ?? "The screen recording failed.");
+        }
+      }),
+    [handlers, slug]
+  );
+
+  /** Castfy steps aside and you choose the screen to record. */
+  const pickScreen = () => {
+    setErrorMessage("");
+    bridge
+      .manualPick?.({ projectId: slug ?? null })
+      .then((result) => {
+        if (!result.ok) {
+          handlers.onError(result.error ?? "Castfy could not start a screen recording.");
+        }
+      })
+      .catch(() => handlers.onError("Castfy could not start a screen recording."));
+  };
+
   /** Back to the form, for another take. The recording itself is kept. */
   const startOver = () => {
+    if (ownTake) {
+      // You recorded it yourself: another take is yours to record too.
+      pickScreen();
+      return;
+    }
     setStatus("idle");
     setErrorMessage("");
     setCurrentStatusMessage("");
@@ -262,11 +357,47 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
   }
 
   /**
+   * "Edit this video": the agent changes the finished video (blur boxes),
+   * nothing is recorded. The steps and the video stay on screen meanwhile;
+   * the thread follows the edit on the Agent view.
+   */
+  const editVideo = (change: string) => {
+    setStatus("generating");
+    setErrorMessage("");
+    setQuestion(null);
+    setCurrentStatusMessage("Editing the video...");
+    setChangeDraft("");
+    useStageView.getState().set("agent");
+    const params = new URLSearchParams({
+      url: "",
+      promptGoal: "",
+      provider: selectedModel,
+      projectId: slug ?? "",
+      change,
+      mode: "edit",
+    });
+    generateDemo(params, handlers).catch((err) => {
+      setErrorMessage(err instanceof Error ? err.message : "Failed to start the edit.");
+      setStatus("error");
+    });
+  };
+
+  /**
    * "Change something": records a new take with the same URL and goal. They
    * come from the form when it still has them, else from the run log, which
    * survives a restart.
    */
-  const changeTake = async (change: string) => {
+  const changeTake = async (change: string, mode: ChangeMode = "retake") => {
+    if (mode === "edit") {
+      editVideo(change);
+      return;
+    }
+    // You recorded it yourself: a new take is yours to record too.
+    const project = slug ? await bridge.project(slug).catch(() => null) : null;
+    if (project?.session?.manual) {
+      pickScreen();
+      return;
+    }
     const values = form.state.values;
     const known =
       values.webUrl && values.aiPrompt
@@ -390,6 +521,21 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
               <p className="relative max-w-52 text-balance text-[13px] leading-5">
                 Paste the URL above, then say below what to show.
               </p>
+              <div className="relative mt-3 flex flex-col items-center gap-2">
+                <span className="text-[11px] uppercase tracking-wide">or</span>
+                <Button
+                  onClick={() => pickScreen()}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  <MonitorIcon />
+                  Record your screen
+                </Button>
+                <span className="max-w-52 text-balance text-[11px] leading-4">
+                  Any app. Castfy cuts the waiting and zooms on your clicks.
+                </span>
+              </div>
             </div>
             <div className="mt-auto block">
               <InputGroup>
@@ -441,6 +587,19 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
                     <SelectVoice onChange={setVoice} voice={voice} />
                   </div>
                   <div className="flex flex-none items-center gap-2">
+                    {compact ? (
+                      <Button
+                        aria-label="Record your screen yourself"
+                        className="rounded-full"
+                        onClick={() => pickScreen()}
+                        size="icon-xs"
+                        title="Record your screen yourself"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <MonitorIcon />
+                      </Button>
+                    ) : null}
                     <Button
                       aria-disabled={isSubmitDisabled}
                       className="rounded-full"
@@ -481,8 +640,10 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-medium text-xs">
-                  {status === "generating" && "Recording Demo Video..."}
-                  {status === "completed" && "Demo Recording Completed!"}
+                  {status === "generating" &&
+                    (manual ? "Recording your screen" : "Recording Demo Video...")}
+                  {status === "completed" &&
+                    (ownTake ? "Screen recording ready" : "Demo Recording Completed!")}
                   {status === "error" &&
                     (errorMessage === STOPPED
                       ? "Recording stopped"
@@ -499,7 +660,9 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
                   )}
                   {status === "completed" &&
                     !compact &&
-                    "Deliverables have been successfully saved."}
+                    (ownTake
+                      ? "Castfy cut the waiting and zoomed in on your clicks. Ask your agent below to edit it."
+                      : "Deliverables have been successfully saved.")}
                   {status === "error" &&
                     (errorMessage === STOPPED
                       ? "The steps it took are below."
@@ -513,7 +676,8 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
                 <Button
                   onClick={() => {
                     setCurrentStatusMessage("Stopping…");
-                    bridge.cancel().catch(() => {
+                    const stop = manual ? bridge.manualStop?.() : bridge.cancel();
+                    stop?.catch(() => {
                       // Already over; its own result arrives anyway.
                     });
                   }}
@@ -555,7 +719,8 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
             {compact ? null : (
               <StepsTimeline
                 live={status === "generating"}
-                onChangeStep={status === "completed" ? changeStep : undefined}
+                title={ownTake || manual ? "Your actions" : "Agent actions"}
+                onChangeStep={status === "completed" && !ownTake ? changeStep : undefined}
                 onShowStep={(step) => {
                   const log = useAgentLog.getState();
                   log.highlight(callForStep(log.events, step));
@@ -578,7 +743,14 @@ export function AgentTab({ compact = false }: { compact?: boolean }) {
               >
                 <ChangeTake
                   draft={changeDraft}
+                  editUnavailable={
+                    ["claude-code", "opencode", "anthropic"].includes(selectedModel)
+                      ? null
+                      : "Editing the video works with Claude Code and OpenCode for now."
+                  }
+                  mode={changeMode}
                   onDraftChange={setChangeDraft}
+                  onModeChange={setChangeMode}
                   onSubmit={changeTake}
                   ref={changeInput}
                   steps={steps.map((step) => ({

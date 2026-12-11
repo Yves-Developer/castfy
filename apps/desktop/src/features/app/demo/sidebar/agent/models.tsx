@@ -23,6 +23,9 @@ import { useAgentModels } from "../../agent-thread/agent-models";
  * Agents without a CLI stay listed but disabled: knowing Cursor exists and
  * cannot be driven is more useful than it silently missing.
  */
+/** Fired when an agent is picked, for the other pickers on screen. */
+const AGENT_PICKED = "castfy:agent-picked";
+
 export function SelectModel({
   selectedModel,
   setSelectedModelAction,
@@ -53,9 +56,23 @@ export function SelectModel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The sidebar and the Agent view each have a picker: a choice in one
+  // shows in the other.
+  useEffect(() => {
+    const onPick = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (id && id !== selectedModel) {
+        setSelectedModelAction(id);
+      }
+    };
+    window.addEventListener(AGENT_PICKED, onPick);
+    return () => window.removeEventListener(AGENT_PICKED, onPick);
+  }, [selectedModel, setSelectedModelAction]);
+
   const handleSelect = useCallback(
     (id: string) => {
       setSelectedModelAction(id);
+      window.dispatchEvent(new CustomEvent(AGENT_PICKED, { detail: id }));
       bridge.selectAgent(id).catch(() => {
         // A failed write only costs the preference, not the run.
       });

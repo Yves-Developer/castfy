@@ -18,6 +18,7 @@ import { AgentThread } from "../agent-thread/agent-thread";
 import { LiveStage } from "../agent-thread/live-stage";
 import { useStageView } from "../agent-thread/stage-view";
 import { AgentTab } from "../sidebar/agent";
+import { ResultCard } from "../agent-thread/result-card";
 
 const SKIP_SECONDS = 10;
 const FPS = 30;
@@ -338,6 +339,7 @@ function AgentPanel() {
       events={events}
       highlightId={highlightId}
       live={live}
+      result={sessionId ? <ResultCard /> : null}
     />
   );
 }

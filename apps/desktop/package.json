@@ -9,10 +9,11 @@
     "dev:renderer": "vite",
     "build:renderer": "vite build",
     "stage:castfy0": "node scripts/stage-castfy0.mjs",
+    "build:mac-recorder": "node scripts/build-mac-recorder.mjs",
     "dist:dir": "pnpm build:renderer && pnpm stage:castfy0 && electron-builder --dir",
     "dist": "pnpm build:renderer && pnpm stage:castfy0 && electron-builder",
     "dist:win": "pnpm build:renderer && pnpm stage:castfy0 && electron-builder --win",
-    "dist:mac": "pnpm build:renderer && pnpm stage:castfy0 && electron-builder --mac",
+    "dist:mac": "pnpm build:renderer && pnpm stage:castfy0 && pnpm build:mac-recorder && electron-builder --mac",
     "dist:linux": "pnpm build:renderer && pnpm stage:castfy0 && electron-builder --linux",
     "typecheck": "tsc --noEmit"
   },
@@ -24,7 +25,8 @@
     "electron-updater": "^6.6.2",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "remotion": "4.0.508"
+    "remotion": "4.0.508",
+    "uiohook-napi": "1.5.5"
   },
   "devDependencies": {
     "@castfy/tsconfig": "workspace:*",

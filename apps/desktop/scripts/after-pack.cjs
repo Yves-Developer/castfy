@@ -131,6 +131,7 @@ exports.default = async function afterPack(context) {
 
   if (context.electronPlatformName === 'darwin') {
     await patchCompositorForMacos12(path.join(resources, 'app', 'node_modules'));
+    await copyMacRecorder(context, resources);
   }
   if (context.electronPlatformName === 'linux') {
     await wrapLinuxLauncher(context);
@@ -165,4 +166,23 @@ async function wrapLinuxLauncher(context) {
     { mode: 0o755 }
   );
   console.log(`  • wrapped ${name} to start with --no-sandbox`);
+}
+
+/**
+ * The native screen recorder (scripts/build-mac-recorder.mjs), which keeps
+ * Castfy's own windows out of manual recordings on macOS 15 and later. Read
+ * at runtime as <resources>/castfy-screen-recorder (manual-recording.js).
+ * Without it Castfy still records, with Chromium, and covers its record bar
+ * afterwards; so a missing build warns rather than fails.
+ */
+async function copyMacRecorder(context, resources) {
+  const source = path.join(context.packager.projectDir, 'build', 'native', 'castfy-screen-recorder');
+  if (!(await exists(source))) {
+    console.warn('  • castfy-screen-recorder not built (pnpm build:mac-recorder): manual recording uses Chromium');
+    return;
+  }
+  const target = path.join(resources, 'castfy-screen-recorder');
+  await fs.copyFile(source, target);
+  await fs.chmod(target, 0o755);
+  console.log('  • added castfy-screen-recorder');
 }

@@ -25,7 +25,14 @@ asar: false
 files:
   - package.json
   - "*.js"
+  # The castfy_edit server an edit run starts (main.js).
+  - edit-mcp.mjs
   - preload.cjs
+  # The floating bar a screen recording is made in (manual-recording.js).
+  - recorder-bar.html
+  - recorder-bar-preload.cjs
+  - recorder-picker.html
+  - recorder-picker-preload.cjs
   # The backend the app signs in to and checks plans with (main.js).
   - castfy.config.json
   - remotion/**

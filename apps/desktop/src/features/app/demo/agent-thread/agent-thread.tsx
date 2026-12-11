@@ -6,7 +6,9 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   EyeIcon,
+  EyeOffIcon,
   FileTextIcon,
+  FilmIcon,
   FlagIcon,
   GlobeIcon,
   ListTodoIcon,
@@ -114,6 +116,16 @@ const CASTFY0: Record<
   },
 };
 
+/** castfy_edit's tools, for an edit of the finished video (edit-mcp.mjs). */
+const CASTFY_EDIT: Record<string, { label: string; icon: ReactNode; color: string }> = {
+  video_info: { label: "Read the video", icon: <FilmIcon className={ICON} />, color: TOOL.neutral },
+  look: { label: "Watch the video", icon: <EyeIcon className={ICON} />, color: TOOL.neutral },
+  check: { label: "Check the blur", icon: <ShieldCheckIcon className={ICON} />, color: TOOL.neutral },
+  blur_add: { label: "Add a blur", icon: <EyeOffIcon className={ICON} />, color: TOOL.blur },
+  blur_update: { label: "Move a blur", icon: <EyeOffIcon className={ICON} />, color: TOOL.blur },
+  blur_remove: { label: "Remove a blur", icon: <XIcon className={ICON} />, color: TOOL.neutral },
+};
+
 /** The agent's own tools (reading files, running commands). */
 const BUILTIN: Record<string, { label: string; icon: ReactNode }> = {
   read: { label: "Read file", icon: <FileTextIcon className={ICON} /> },
@@ -127,6 +139,11 @@ const BUILTIN: Record<string, { label: string; icon: ReactNode }> = {
 };
 
 function describeTool(name: string) {
+  // Claude Code drops the server's prefix; OpenCode keeps it ("castfy_edit_look").
+  const edit = CASTFY_EDIT[name.replace(/^castfy_edit_/, "")];
+  if (edit) {
+    return edit;
+  }
   if (name.startsWith("castfy0_")) {
     const action = name.slice("castfy0_".length);
     const own = CASTFY0[action];
@@ -557,6 +574,7 @@ export function AgentThread({
   highlightId,
   composer,
   emptyText,
+  result,
   className,
 }: {
   events: AgentEvent[];
@@ -567,6 +585,8 @@ export function AgentThread({
   composer?: ReactNode;
   /** Said when there is nothing to show and no run going. */
   emptyText?: string;
+  /** The finished video, shown after the thread once the run is over. */
+  result?: ReactNode;
   className?: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -576,13 +596,13 @@ export function AgentThread({
   followingRef.current = following;
 
   // Follow the newest event, until the user scrolls up to read.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new event is the reason to scroll
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new event, or the result card at the end of a run, is the reason to scroll
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && following) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [events, following]);
+  }, [events, following, live]);
 
   // The prompt box under the thread changes height (a run starts or ends):
   // stay at the bottom through it.
@@ -719,6 +739,9 @@ export function AgentThread({
                   return null;
               }
             })}
+            {result && !live && events.length > 0 ? (
+              <div className="mt-4">{result}</div>
+            ) : null}
             {working ? (
               <p className="mt-4 flex items-center gap-2 px-2 text-muted-foreground text-xs">
                 <span className="flex gap-1">

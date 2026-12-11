@@ -46,6 +46,8 @@ export interface Session {
   thumb?: string;
   /** What the agent's run used, when the agent reports it (run-usage.js). */
   usage?: RunUsage;
+  /** Recorded by the user on their own screen, not by an agent (manual-recording.js). */
+  manual?: boolean;
   error?: string;
   /** Detail view only. */
   steps?: Array<{
@@ -222,7 +224,24 @@ export interface DemoInput {
   change?: string | null;
   /** The last take's steps, so the new take can keep what worked. */
   previousSteps?: string[] | null;
+  /**
+   * 'edit': change the finished video (blur boxes for now) instead of
+   * recording a new take. Needs projectId and change.
+   */
+  mode?: 'edit';
 }
+
+/** Where a screen recording is (manual-recording.js). */
+export type ManualState =
+  | { status: "countdown" | "recording" | "processing" | "cancelled"; projectId: string | null }
+  | {
+      status: "done";
+      projectId: string | null;
+      sessionId: string;
+      /** False when clicks could not be logged (no Accessibility on macOS): no auto-zoom. */
+      inputLog: boolean;
+    }
+  | { status: "error"; projectId: string | null; error: string | null };
 
 /** Whether the browser the recorder and exporter run on is downloaded. */
 export interface BrowserStatus {
@@ -305,6 +324,8 @@ export interface CastfyBridge {
   saveCuts(id: string, cuts: CutRange[] | null): Promise<Project | null>;
   /** Saves which zooms the user removed (by their events' video times); returns the track now. */
   saveZoomOff(sessionId: string, offMs: number[]): Promise<ZoomTrack | null>;
+  /** Adds a zoom at a time of the finished video. */
+  addZoom?(sessionId: string, atMs: number): Promise<ZoomTrack | null>;
   recut(
     sessionId: string,
     cuts: CutRange[]
@@ -423,6 +444,18 @@ export interface CastfyBridge {
   onAgent?(cb: (p: { runId: string; reset: boolean; events: AgentEvent[] }) => void): () => void;
   /** A recording's saved thread; null when it was made before threads were kept. */
   agentLog?(sessionId: string): Promise<AgentEvent[] | null>;
+  /**
+   * Castfy steps aside and each display shows "Record this screen"; choosing
+   * one starts the countdown, then the floating bar takes over.
+   */
+  manualPick?(input: { projectId: string | null }): Promise<{
+    ok: boolean;
+    error?: string;
+    limitReached?: boolean;
+    limit?: number;
+  }>;
+  manualStop?(): Promise<boolean>;
+  onManualState?(cb: (state: ManualState) => void): () => void;
   /** Live events from the recording being made, as castfy0 writes them. */
   onProgress(cb: (p: { sessionId: string; events: ProgressEvent[] }) => void): () => void;
   /** The recording browser, while a run has one open; null once it closes. */
@@ -440,6 +473,8 @@ export interface CastfyBridge {
       runId?: string;
       /** The recording this run produced, once it has one. */
       sessionId?: string | null;
+      /** An edit run: the project's finished video was changed, not re-recorded. */
+      edited?: boolean;
       projectId?: string | null;
       /** castfy0 refused: the free demos are used up (the limit). */
       limitReached?: number | null;

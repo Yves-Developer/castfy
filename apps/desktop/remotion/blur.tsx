@@ -23,6 +23,8 @@ export interface BlurBox {
   x: number;
   /** Top edge, as a fraction of the frame. */
   y: number;
+  /** What it hides, when the agent placed it ("email on the sign-in form"). */
+  label?: string;
 }
 
 /**

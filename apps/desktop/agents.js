@@ -55,14 +55,14 @@ export const AGENTS = [
      * from it: the recorder is there even when the user's own settings lack
      * it, and their other MCP servers cannot slow the run's start or fail it.
      */
-    buildArgs: ({ mcpConfig, model } = {}) => [
+    buildArgs: ({ mcpConfig, model, allowedTools = 'mcp__castfy0' } = {}) => [
       '-p',
       '--output-format',
       'stream-json',
       '--verbose',
       ...(model ? ['--model', model] : []),
       '--allowedTools',
-      'mcp__castfy0',
+      allowedTools,
       ...(mcpConfig ? ['--mcp-config', mcpConfig, '--strict-mcp-config'] : []),
     ],
     readResult: readClaudeResult,
