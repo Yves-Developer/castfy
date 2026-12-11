@@ -7,7 +7,7 @@
 - **An editor for the last mile:** trim, blur anything private, change the background, export.
 - **An MCP server too:** ask Claude Code for a demo right where you work.
 
-[castfy.app](https://castfy.app) · [Download](https://castfy.app) · [Discord](https://discord.gg/PY8RGrex3V) · [Releases](https://github.com/Yves-Developer/castfy-releases/releases)
+[castfy.app](https://castfy.app) · [Download](https://castfy.app) · [Discord](https://discord.gg/PY8RGrex3V) · [Releases](https://github.com/Yves-Developer/castfy-release/releases)
 
 ## Download
 

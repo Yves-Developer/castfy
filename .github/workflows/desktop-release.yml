@@ -6,7 +6,7 @@
 #   - push a branch like `release/desktop-v0.1.0`: builds (Windows, macOS
 #     Apple silicon and Intel, Linux AppImage), then makes a draft
 #     GitHub Release `desktop-v0.1.0` with the installers in the public
-#     Yves-Developer/castfy-releases repository (this one can be private;
+#     Yves-Developer/castfy-release repository (this one can be private;
 #     the site's downloads and updates read releases from there);
 #   - by hand from the Actions tab: builds only.
 #
@@ -21,7 +21,7 @@
 #                   (fine-grained, Contents: read-only on that repository,
 #                   with an expiry date).
 #   RELEASES_TOKEN  a GitHub token that can make releases in
-#                   Yves-Developer/castfy-releases (fine-grained, Contents:
+#                   Yves-Developer/castfy-release (fine-grained, Contents:
 #                   read and write on that repository only, with an expiry
 #                   date).
 #
@@ -315,7 +315,7 @@ jobs:
           PY
 
       # From release/desktop-vX, the tag desktop-vX, which publishing the
-      # draft creates in castfy-releases (on its own default branch: the
+      # draft creates in castfy-release (on its own default branch: the
       # built commit is in this repository, not that one).
       - name: Work out the tag
         id: tag
@@ -328,7 +328,7 @@ jobs:
           # real update channel use the latest release, which skips them.
           prerelease: ${{ contains(github.ref_name, '-rc') }}
           tag_name: ${{ steps.tag.outputs.name }}
-          repository: Yves-Developer/castfy-releases
+          repository: Yves-Developer/castfy-release
           token: ${{ secrets.RELEASES_TOKEN }}
           body: Built from Yves-Developer/castfy at ${{ github.sha }}.
           files: installers/*

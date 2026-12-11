@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copies the desktop releases from Yves-Developer/castfy to the public
-# Yves-Developer/castfy-releases, before castfy is made private.
+# Yves-Developer/castfy-release, before castfy is made private.
 #
 # Installed apps download updates through castfy.app/updates, which reads the
 # releases repository (apps/web/config/site.ts). The updater also fetches the
@@ -10,7 +10,7 @@
 # first, and the newest stable release is marked latest.
 #
 # Run once, on your own machine, signed in with `gh auth login` as an account
-# that can read castfy and write castfy-releases. castfy-releases needs at
+# that can read castfy and write castfy-release. castfy-release needs at
 # least one commit (create it with a README) so its tags have a branch to sit
 # on. Safe to run again: releases already copied are skipped.
 #
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 FROM=Yves-Developer/castfy
-TO=Yves-Developer/castfy-releases
+TO=Yves-Developer/castfy-release
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 

@@ -14,10 +14,10 @@ export const siteConfig = {
    * a public repository that holds only the releases, so the code can stay
    * private. Downloads and in-app updates (server/update-files.ts) read it.
    */
-  releasesRepo: "Yves-Developer/castfy-releases",
-  releasesUrl: "https://github.com/Yves-Developer/castfy-releases/releases",
+  releasesRepo: "Yves-Developer/castfy-release",
+  releasesUrl: "https://github.com/Yves-Developer/castfy-release/releases",
   latestReleaseApi:
-    "https://api.github.com/repos/Yves-Developer/castfy-releases/releases/latest",
+    "https://api.github.com/repos/Yves-Developer/castfy-release/releases/latest",
   /** The beta testers' Discord, the same invite the desktop app links to. */
   discordUrl: "https://discord.gg/PY8RGrex3V",
   links: {
