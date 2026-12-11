@@ -9,10 +9,15 @@ export const siteConfig = {
   /** About 150 characters: search results cut longer ones off. */
   description:
     "Turn a URL into a narrated product demo video. Your coding agent clicks through your app on your own machine, so localhost, staging and logins all work.",
-  /** Where the desktop app is published (see .github/workflows/desktop-release.yml). */
-  releasesUrl: "https://github.com/Yves-Developer/castfy/releases",
+  /**
+   * Where the desktop app is published (see .github/workflows/desktop-release.yml):
+   * a public repository that holds only the releases, so the code can stay
+   * private. Downloads and in-app updates (server/update-files.ts) read it.
+   */
+  releasesRepo: "Yves-Developer/castfy-releases",
+  releasesUrl: "https://github.com/Yves-Developer/castfy-releases/releases",
   latestReleaseApi:
-    "https://api.github.com/repos/Yves-Developer/castfy/releases/latest",
+    "https://api.github.com/repos/Yves-Developer/castfy-releases/releases/latest",
   /** The beta testers' Discord, the same invite the desktop app links to. */
   discordUrl: "https://discord.gg/PY8RGrex3V",
   links: {

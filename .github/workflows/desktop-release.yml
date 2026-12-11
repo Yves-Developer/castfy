@@ -5,7 +5,9 @@
 # Two ways to start it:
 #   - push a branch like `release/desktop-v0.1.0`: builds (Windows, macOS
 #     Apple silicon and Intel, Linux AppImage), then makes a draft
-#     GitHub Release `desktop-v0.1.0` with the installers;
+#     GitHub Release `desktop-v0.1.0` with the installers in the public
+#     Yves-Developer/castfy-releases repository (this one can be private;
+#     the site's downloads and updates read releases from there);
 #   - by hand from the Actions tab: builds only.
 #
 # Not on tags. Publishing that draft creates the `desktop-v0.1.0` tag, and a
@@ -14,10 +16,14 @@
 # Each target builds on its own runner: castfy0's ffmpeg, Remotion's compositor,
 # rspack and esbuild all install a native binary for the host only.
 #
-# Needs one repository secret:
-#   CASTFY0_TOKEN  a GitHub token that can read Yves-Developer/castfy0
-#                  (fine-grained, Contents: read-only on that repository,
-#                  with an expiry date).
+# Needs two repository secrets:
+#   CASTFY0_TOKEN   a GitHub token that can read Yves-Developer/castfy0
+#                   (fine-grained, Contents: read-only on that repository,
+#                   with an expiry date).
+#   RELEASES_TOKEN  a GitHub token that can make releases in
+#                   Yves-Developer/castfy-releases (fine-grained, Contents:
+#                   read and write on that repository only, with an expiry
+#                   date).
 #
 # macOS builds are signed and notarized when these secrets are set, and
 # unsigned (right-click → Open the first time) when they are not:
@@ -308,8 +314,9 @@ jobs:
           print((d / "latest-mac.yml").read_text())
           PY
 
-      # From release/desktop-vX, the tag desktop-vX, which the release step
-      # creates on the built commit when the draft is published.
+      # From release/desktop-vX, the tag desktop-vX, which publishing the
+      # draft creates in castfy-releases (on its own default branch: the
+      # built commit is in this repository, not that one).
       - name: Work out the tag
         id: tag
         run: echo "name=${GITHUB_REF_NAME#release/}" >> "$GITHUB_OUTPUT"
@@ -321,5 +328,7 @@ jobs:
           # real update channel use the latest release, which skips them.
           prerelease: ${{ contains(github.ref_name, '-rc') }}
           tag_name: ${{ steps.tag.outputs.name }}
-          target_commitish: ${{ github.sha }}
+          repository: Yves-Developer/castfy-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          body: Built from Yves-Developer/castfy at ${{ github.sha }}.
           files: installers/*
