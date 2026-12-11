@@ -15,7 +15,8 @@ jobs:
       GH_TOKEN: ${{ secrets.CASTFY0_TOKEN }}
     steps:
       - name: Read castfy0
-        run: gh api repos/Yves-Developer/castfy0 --jq '"castfy0 readable: \(.full_name)"'
+        run: |
+          gh api repos/Yves-Developer/castfy0 --jq '"castfy0 readable: \(.full_name)"'
       - name: Create and delete a draft release in castfy-release
         run: |
           id=$(gh api repos/Yves-Developer/castfy-release/releases \
