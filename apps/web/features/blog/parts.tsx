@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import { demos } from "@/config/demos";
 import changeStep from "@/public/blog/change-step.webp";
 import model from "@/public/blog/model.webp";
+import recordBar from "@/public/blog/record-bar.webp";
 import agentView from "@/public/landing/agent-view.webp";
+import blur from "@/public/landing/blur.webp";
 import realScreen from "@/public/landing/real-screen.webp";
 import record from "@/public/landing/record-1-0.webp";
 import studio from "@/public/landing/studio-1-0.webp";
@@ -14,7 +16,9 @@ import { DemoPlayer } from "@/features/demos/demo-player";
 /** Screens from the real app a post can show, by name. */
 const SHOTS: Record<string, StaticImageData> = {
   "agent-view": agentView,
+  blur,
   "change-step": changeStep,
+  "record-bar": recordBar,
   model,
   "real-screen": realScreen,
   record,

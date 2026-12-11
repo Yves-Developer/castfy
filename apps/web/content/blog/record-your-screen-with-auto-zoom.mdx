@@ -1,0 +1,67 @@
+To record your screen with auto zoom, you need a recorder that notes where you click and type, then zooms the video in on those spots afterwards. Castfy does that on Mac, Windows and Linux: you pick a screen, record any app, and it cuts the waiting and zooms in on your clicks and typing for you. Here's how, step by step.
+
+## What auto zoom actually does
+
+A full-screen recording is hard to watch. The text is small, the cursor is a dot, and nobody knows where to look. Auto zoom fixes that by moving the camera in on the part of the screen that's changing, then back out.
+
+Castfy builds the zoom from what you did, not from guesses about the picture:
+
+- **Clicks** are logged with their position on the screen.
+- **Typing** is logged as "typed 12 keys here": Castfy records that you typed, never which keys. Shortcuts like Ctrl+C keep their name, so a video can show them.
+- **The waiting is cut.** A stretch with no clicks, typing or mouse movement for 3 seconds is taken out, keeping a moment before and after so nothing feels rushed.
+
+## How to record your screen with auto zoom
+
+<Steps>
+<Step title="Open Castfy and choose Record your screen">
+Start a new demo and press **Record your screen**, under the prompt box. Castfy steps out of the way and puts a picker on each of your displays.
+</Step>
+<Step title="Pick the screen">
+Move the pointer to the screen you want, the one you'll record lights up, and press **Start recording** or Enter. Esc cancels.
+</Step>
+<Step title="Count down, then do your thing">
+After 3, 2, 1, Castfy records. Use any app: a website, a desktop app, a terminal. A small bar sits at the bottom of the screen with the timer, Pause, Restart and Delete.
+</Step>
+<Step title="Stop">
+Press the red stop button, or Ctrl+Alt+S (⌘⌥S on a Mac) from anywhere. Castfy cuts the waiting and opens the recording in the studio, already zoomed.
+</Step>
+<Step title="Adjust and export">
+Each zoom is a block on the timeline: remove one you don't want, or put a new one at the playhead with **Add zoom**. Pick a background and a frame, then export an MP4.
+</Step>
+</Steps>
+
+<Shot name="record-bar" alt="Castfy's record bar while recording: the Castfy arrow, a red stop button with the timer at 0:02, then Pause, Restart and Delete" caption="The record bar. It's left out of the video." />
+
+## Will the record bar show up in the video?
+
+No. On Windows the bar is hidden from the capture by the system. On a Mac, Castfy records with Apple's ScreenCaptureKit and asks it to leave out every Castfy window, which also works on macOS 15 and later. On Linux, where the system can't hide a window, Castfy covers the bar afterwards with a clean picture of the screen from the moment before it appeared.
+
+## Calm or punchy
+
+There are two zoom styles, and you can switch between them after recording:
+
+- **Calm** zooms in when you type, so the words can be read, and otherwise holds still. Best for forms, settings and anything with text.
+- **Punchy** also zooms on every click. Best for short, fast clips where each click is the point.
+
+## Permissions on a Mac
+
+macOS asks for two permissions the first time:
+
+- **Screen Recording**, to record the screen at all.
+- **Accessibility**, to notice your clicks and typing. Without it Castfy still records, but it can't zoom or cut the waiting, and the picker tells you so.
+
+Both are in System Settings, under Privacy & Security.
+
+<Note>
+On Linux, Castfy notices clicks and typing through X11. In a Wayland session it may not see them in other apps; then it records the screen without automatic zooms or cuts, and you can still add zooms with **Add zoom**.
+</Note>
+
+<FreeDemo post="record-your-screen-with-auto-zoom" />
+
+## Then let your agent finish it
+
+A recording you made yourself works with the rest of Castfy. Ask your coding agent, Claude Code or OpenCode, to edit it: "blur my email on every screen" finds where your email shows and blurs it there, without recording again. See [how to blur sensitive information in a screen recording](/blog/blur-sensitive-information-in-a-screen-recording).
+
+And when you'd rather not record at all, give Castfy a URL and a sentence, and your agent records the demo in a browser for you. That's [how to make a product demo video in 5 minutes](/blog/how-to-make-a-product-demo-video).
+
+<TryCastfy post="record-your-screen-with-auto-zoom" />
