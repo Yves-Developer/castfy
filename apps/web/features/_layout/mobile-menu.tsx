@@ -37,13 +37,8 @@ export default function MobileMenu() {
             </div>
           ))}
           <div className="mt-12 flex flex-col gap-2">
-            <SiteButton
-              arrow
-              className="w-full"
-              external
-              href={siteConfig.waitlistUrl}
-            >
-              Join beta
+            <SiteButton arrow className="w-full" href="/#pricing">
+              Try it free
             </SiteButton>
             <SiteButton
               className="w-full"

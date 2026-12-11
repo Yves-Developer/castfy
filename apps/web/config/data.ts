@@ -33,15 +33,15 @@ export const proof = {
 
 export const pricing: { free: PricingTier; paid: PricingTier } = {
   free: {
-    title: "Private beta",
+    title: "Free",
     price: "Free",
-    unit: "with a beta code",
-    desc: "For testers while the beta runs. Got a code? Download Castfy and enter it after you sign in.",
+    unit: "one demo",
+    desc: "Try Castfy on your own app. Download it, sign in, and make your first demo.",
     features: [
-      "Unlimited demos, no watermark",
+      "One demo, with a small Castfy watermark",
       "The full app, every feature",
       "Runs on the agent subscription you already pay for",
-      "Your feedback goes straight to the maker",
+      "Buy Castfy any time to remove the limit",
     ],
     cta: "Download",
   },
@@ -111,7 +111,7 @@ export const faqs: FAQItem[] = [
   {
     question: "Is it available yet?",
     answer:
-      "Yes, Castfy 1.0 is out for macOS, Windows and Linux. Buy it once: $29 for the first 20 buyers, then $49. While the private beta runs, you can also join the waitlist for a free beta code. There is no free tier.",
+      "Yes, Castfy 1.0 is out for macOS, Windows and Linux. Your first demo is free, with a small watermark. After that, buy it once: $29 for the first 20 buyers, then $49.",
   },
 ];
 
@@ -145,7 +145,6 @@ export const footerNavs: {
     title: "Company",
     links: [
       { label: "Contact", href: "/contact" },
-      { label: "Join beta", href: siteConfig.waitlistUrl, external: true },
       { label: "Releases", href: siteConfig.releasesUrl, external: true },
     ],
   },

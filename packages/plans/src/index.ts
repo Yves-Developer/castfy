@@ -1,12 +1,12 @@
 /**
  * Castfy's pricing, as the website states it (apps/web/config/data.ts):
  *
+ *   Free    one demo, with a small watermark.
  *   Castfy  one payment, unlimited demos, no watermark.
- *   Beta    a tester's beta code, unlimited demos while the beta runs, no
- *           watermark.
+ *   Beta    a tester's beta code, unlimited demos, no watermark. The private
+ *           beta closed on 2026-12-11: no new codes, given ones keep working.
  *
- * There is no free tier. An account with neither (key "free", shown as "No
- * plan") cannot record: its demo limit is 0.
+ * An account with neither (key "free") gets FREE_DEMO_LIMIT demos.
  *
  * The paid tier is a one-time Dodo Payments product, not a subscription. The
  * backend grants it from Dodo's payment webhooks (packages/backend/convex/
@@ -81,12 +81,12 @@ export function getPlanByProductId(productId: string): PlanKey | null {
 }
 
 /**
- * Demos an account without a plan may make: none. Castfy has no free tier;
- * a beta code or a purchase is the way in. Still a number, not a removed
- * plan, so the backend, castfy0 and older apps keep one code path: a limit
- * of 0 reads as "needs a plan", above 0 as "free demos used up".
+ * Demos an account without a plan may make, watermarked: one, to try Castfy.
+ * The backend enforces it (packages/backend/convex/billing.ts), so changing
+ * it needs no app release: apps read the limit from the backend, where a
+ * limit above 0 reads as "free demos used up" once spent.
  */
-export const FREE_DEMO_LIMIT = 0;
+export const FREE_DEMO_LIMIT = 1;
 
 export interface PlanLimits {
   demos: number | "unlimited";

@@ -33,8 +33,8 @@ function Tile({ icon, color }: { icon: ReactNode; color: string }) {
 /** Icons for each tier's features, in the order of config/data.ts. */
 const ICONS: Record<"free" | "paid", { icon: ReactNode; color: string }[]> = {
   free: [
-    { icon: <LayersIcon />, color: "bg-brand" },
-    { icon: <MonitorPlayIcon />, color: "bg-[#7c5cff]" },
+    { icon: <MonitorPlayIcon />, color: "bg-brand" },
+    { icon: <LayersIcon />, color: "bg-[#7c5cff]" },
     { icon: <TerminalIcon />, color: "bg-[#1f9d6b]" },
     { icon: <KeyRoundIcon />, color: "bg-[#e08a1e]" },
   ],
@@ -132,7 +132,7 @@ const COMPARE: {
     label: "Demos",
     icon: <InfinityIcon />,
     color: "bg-brand",
-    free: "Unlimited",
+    free: "One",
     paid: "Unlimited",
   },
   {
@@ -146,7 +146,7 @@ const COMPARE: {
     label: "1080p export",
     icon: <MonitorPlayIcon />,
     color: "bg-[#e08a1e]",
-    free: "No watermark",
+    free: "Small watermark",
     paid: "No watermark",
   },
   {
@@ -160,14 +160,14 @@ const COMPARE: {
     label: "Updates",
     icon: <CalendarClockIcon />,
     color: "bg-[#12b5cb]",
-    free: "While the beta runs",
+    free: "The latest version",
     paid: "A year, and your version keeps working",
   },
   {
     label: "Price",
     icon: <GiftIcon />,
     color: "bg-[#ff5c8a]",
-    free: "Free with a beta code",
+    free: "Free",
     paid: "$29 once ($49 after the first 20)",
   },
 ].map((r) => ({

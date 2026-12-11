@@ -27,11 +27,10 @@ export function ImgCta() {
             <SiteButton
               arrow
               className="border-white/15 bg-white/5 text-white hover:bg-white/10 dark:border-white/40 dark:bg-white/10 dark:hover:bg-white/20"
-              external
-              href={siteConfig.waitlistUrl}
+              href="/demos"
               variant="outline"
             >
-              Join beta
+              See demos
             </SiteButton>
           </div>
         </div>

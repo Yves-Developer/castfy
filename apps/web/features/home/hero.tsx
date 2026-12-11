@@ -29,17 +29,16 @@ export function HomeHero() {
         <SiteButton
           arrow
           className="max-md:border-transparent max-md:bg-brand max-md:text-white"
-          external
-          href={siteConfig.waitlistUrl}
+          href="/demos"
           variant="outline"
         >
-          Join beta
+          See demos
         </SiteButton>
       </div>
       <OtherDownloads className="-mt-4 text-muted-foreground text-sm" />
       <p className="text-muted-foreground text-sm">
-        <span className="text-foreground">Requires:</span> Claude Code (OpenCode,
-        Codex and Cursor CLI experimental)
+        <span className="text-foreground">Requires:</span> Claude Code
+        (OpenCode, Codex and Cursor CLI experimental)
       </p>
     </div>
   );

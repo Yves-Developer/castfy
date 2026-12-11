@@ -6,7 +6,6 @@ import { notFound } from "next/navigation";
 import { DownloadButton } from "@/components/download-button";
 import { SiteButton } from "@/components/site-button";
 import { demos, formatDuration } from "@/config/demos";
-import { siteConfig } from "@/config/site";
 import { CopyPrompt } from "@/features/demos/copy-prompt";
 import { DemoPlayer } from "@/features/demos/demo-player";
 import { PageRails } from "@/features/home/patterns";
@@ -123,20 +122,14 @@ export default async function DemoPage(props: PageProps<"/demos/[slug]">) {
           <section className="flex flex-col gap-4 rounded-2xl border bg-secondary/40 p-6">
             <h2 className="font-medium text-xl">Make this demo yourself</h2>
             <ol className="flex list-decimal flex-col gap-2 pl-5 text-muted-foreground leading-7">
-              <li>Download Castfy and enter your beta code.</li>
+              <li>Download Castfy and sign in. Your first demo is free.</li>
               <li>Paste the URL and the prompt.</li>
               <li>Pick a voice and press Record.</li>
             </ol>
             <div className="mt-1 flex flex-wrap gap-2.5">
               <DownloadButton size="sm" />
-              <SiteButton
-                arrow
-                external
-                href={siteConfig.waitlistUrl}
-                size="sm"
-                variant="outline"
-              >
-                Get a beta code
+              <SiteButton arrow href="/#pricing" size="sm" variant="outline">
+                See pricing
               </SiteButton>
             </div>
           </section>
