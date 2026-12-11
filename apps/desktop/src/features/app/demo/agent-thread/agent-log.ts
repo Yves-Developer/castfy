@@ -71,7 +71,8 @@ bridge?.onAgent?.(({ reset, events }) => {
   useAgentLog.setState((state) =>
     reset
       ? { events, live: true, sessionId: null, highlightId: null }
-      : { events: upsert(state.events, events) }
+      : // An edit run joins a finished demo's thread: live from its first event.
+        { events: upsert(state.events, events), live: true }
   );
 });
 bridge?.onDone?.(({ sessionId }) => {

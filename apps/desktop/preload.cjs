@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('castfy', {
   saveEditor: (id, editor) => ipcRenderer.invoke('projects:saveEditor', id, editor),
   saveCuts: (id, cuts) => ipcRenderer.invoke('projects:saveCuts', id, cuts),
   saveZoomOff: (sessionId, offMs) => ipcRenderer.invoke('media:saveZoomOff', sessionId, offMs),
+  addZoom: (sessionId, atMs) => ipcRenderer.invoke('media:addZoom', sessionId, atMs),
   recut: (sessionId, cuts) => ipcRenderer.invoke('export:recut', sessionId, cuts),
   ensureSource: (sessionId) => ipcRenderer.invoke('media:ensureSource', sessionId),
 
@@ -86,6 +87,11 @@ contextBridge.exposeInMainWorld('castfy', {
   // the agent's own messages and tool calls (agent-events.js)
   onAgent: on('demo:agent'),
   agentLog: (sessionId) => ipcRenderer.invoke('demo:agentLog', sessionId),
+
+  // recording your own screen (manual-recording.js)
+  manualPick: (input) => ipcRenderer.invoke('manual:pick', input),
+  manualStop: () => ipcRenderer.invoke('manual:stop'),
+  onManualState: on('manual:state'),
 
   // the recording browser, live in the studio
   onRecordingState: on('recording:state'),

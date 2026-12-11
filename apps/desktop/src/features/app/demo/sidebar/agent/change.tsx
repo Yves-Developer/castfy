@@ -73,8 +73,18 @@ export function expandStepRefs(text: string, steps: StepRef[]): string {
   });
 }
 
+/** What a change does: edit the finished video, or record a new take. */
+export type ChangeMode = "edit" | "retake";
+
+const MODES: { id: ChangeMode; label: string }[] = [
+  { id: "edit", label: "Edit this video" },
+  { id: "retake", label: "Record a new take" },
+];
+
 /**
- * After a recording: ask the agent for a new take with something changed.
+ * After a recording: ask the agent for a change. "Edit this video" changes
+ * the finished video itself (blur boxes for now), with the voice untouched.
+ * "Record a new take" has the agent ask for a new take with something changed.
  * The agent records the whole flow again, keeping what worked in the last
  * take; swapping one step into the old video is not possible, because the
  * browser would have to be exactly where it was at that step.
@@ -87,12 +97,19 @@ export const ChangeTake = forwardRef<
   {
     draft: string;
     onDraftChange: (draft: string) => void;
-    onSubmit: (change: string) => Promise<void>;
+    onSubmit: (change: string, mode: ChangeMode) => Promise<void>;
     steps: StepRef[];
+    mode: ChangeMode;
+    onModeChange: (mode: ChangeMode) => void;
+    /** Why editing is not offered here (another agent), when it is not. */
+    editUnavailable?: string | null;
     /** The agent, model and voice pickers, as under the first prompt. */
     tools?: ReactNode;
   }
->(function ChangeTake({ draft, onDraftChange, onSubmit, steps, tools }, ref) {
+>(function ChangeTake(
+  { draft, onDraftChange, onSubmit, steps, mode, onModeChange, editUnavailable, tools },
+  ref
+) {
   const [busy, setBusy] = useState(false);
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
@@ -161,7 +178,7 @@ export const ChangeTake = forwardRef<
     }
     setBusy(true);
     try {
-      await onSubmit(expandStepRefs(change, steps));
+      await onSubmit(expandStepRefs(change, steps), mode);
     } finally {
       setBusy(false);
     }
@@ -212,6 +229,28 @@ export const ChangeTake = forwardRef<
           ))}
         </div>
       ) : null}
+      <div
+        aria-label="What the change does"
+        className="mb-1.5 inline-flex h-7 items-center rounded-lg bg-muted p-[3px]"
+        role="tablist"
+      >
+        {MODES.map((m) => (
+          <button
+            aria-selected={mode === m.id}
+            className={cn(
+              "inline-flex h-full items-center rounded-md px-2 font-medium text-[11px] text-foreground/60 transition-all hover:text-foreground",
+              mode === m.id && "bg-background text-foreground shadow-sm"
+            )}
+            disabled={busy}
+            key={m.id}
+            onClick={() => onModeChange(m.id)}
+            role="tab"
+            type="button"
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
       <InputGroup>
         <InputGroupTextarea
           className="resize-none text-xs"
@@ -234,7 +273,11 @@ export const ChangeTake = forwardRef<
             }
           }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-          placeholder="Change something and re-record… type @ to pick a step"
+          placeholder={
+            mode === "edit"
+              ? "Blur my email on every screen… type @ to pick a step"
+              : "Change something and re-record… type @ to pick a step"
+          }
           ref={setRefs}
           rows={3}
           value={draft}
@@ -245,9 +288,9 @@ export const ChangeTake = forwardRef<
         >
           <div className="flex min-w-0 items-center gap-3">{tools}</div>
           <Button
-            aria-label="Re-record with this change"
+            aria-label={mode === "edit" ? "Edit the video" : "Re-record with this change"}
             className="rounded-full"
-            disabled={busy || !change}
+            disabled={busy || !change || (mode === "edit" && Boolean(editUnavailable))}
             size="icon-xs"
             type="submit"
             variant="brand"
@@ -261,7 +304,10 @@ export const ChangeTake = forwardRef<
         </InputGroupAddon>
       </InputGroup>
       <p className="mt-1.5 px-1 text-[10px] text-muted-foreground">
-        The agent records a new take. This one stays in your library.
+        {mode === "edit"
+          ? (editUnavailable ??
+            "The agent watches the video and adds its edits as layers on the Video tab. The voice stays as it is.")
+          : "The agent records a new take. This one stays in your library."}
       </p>
     </form>
   );

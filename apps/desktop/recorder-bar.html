@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob: mediastream:" />
+<title>Castfy recording</title>
+<style>
+  :root { color-scheme: dark; --red: #ff453a; --blue: #0099ff; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body {
+    height: 100%;
+    background: transparent;
+    color: #f5f5f7;
+    font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { display: grid; place-items: center; }
+  .glass {
+    background: rgba(28, 28, 30, 0.86);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 0.5px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.6),
+      0 10px 30px rgba(0, 0, 0, 0.35),
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  /* The countdown, centred on the screen before anything is recorded. */
+  #countdown {
+    width: 168px;
+    height: 168px;
+    border-radius: 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    -webkit-app-region: drag;
+  }
+  #count {
+    font: 600 72px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  #count.tick { animation: tick 1s ease-out; }
+  @keyframes tick {
+    0% { transform: scale(1.35); opacity: 0; }
+    18% { transform: scale(1); opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0.25; transform: scale(0.92); }
+  }
+  #countdown .hint { font-size: 11px; color: rgba(245, 245, 247, 0.55); }
+  #skip {
+    -webkit-app-region: no-drag;
+    margin-top: 2px;
+    font: inherit;
+    font-size: 11px;
+    color: rgba(245, 245, 247, 0.75);
+    background: rgba(255, 255, 255, 0.08);
+    border: 0;
+    border-radius: 999px;
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+  #skip:hover { background: rgba(255, 255, 255, 0.14); }
+
+  /* The recording widget: finish and the time, then pause, restart, delete. */
+  #pill {
+    height: 52px;
+    border-radius: 16px;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px 0 12px;
+    -webkit-app-region: drag;
+  }
+  body.recording #countdown { display: none; }
+  body.recording #pill { display: flex; }
+  .mark { width: 14px; height: 14px; color: #0099ff; flex: none; }
+  .sep { width: 0.5px; height: 28px; background: rgba(255, 255, 255, 0.16); margin: 0 6px; flex: none; }
+  button.icon {
+    -webkit-app-region: no-drag;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: rgba(245, 245, 247, 0.9);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex: none;
+    transition: background 0.12s;
+  }
+  button.icon:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  button.icon:active { background: rgba(255, 255, 255, 0.16); }
+  button.icon:disabled { opacity: 0.35; cursor: default; background: transparent; }
+  button.icon svg { width: 22px; height: 22px; }
+  button.icon svg.off { display: none; }
+  #stop {
+    width: auto;
+    padding: 0 10px 0 6px;
+    gap: 8px;
+    display: flex;
+    align-items: center;
+    color: var(--red);
+  }
+  #stop svg { width: 24px; height: 24px; }
+  #time { font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; min-width: 0; text-align: left; }
+  body.paused #stop { color: #a1a1aa; }
+  body.paused #time { animation: blink 1.2s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
+  body.saving #stop { color: rgba(245, 245, 247, 0.7); }
+  body.saving #time { font-size: 14px; }
+  #discard:hover { color: var(--red); }
+  .tip {
+    position: fixed;
+    bottom: 54px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+  }
+</style>
+</head>
+<body>
+  <div class="glass" id="countdown">
+    <div id="count">3</div>
+    <div class="hint" id="hint"></div>
+    <button id="skip" type="button">Cancel</button>
+  </div>
+
+  <div class="glass" id="pill">
+    <svg aria-hidden="true" class="mark" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 16 16"><path d="M14.6 1.4 1.6 6.6l5.3 1.6 2.2 6.4z" /></svg>
+    <div class="sep"></div>
+    <button class="icon" disabled id="stop" type="button">
+      <svg fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" /><rect fill="currentColor" height="8" rx="1.5" width="8" x="8" y="8" /></svg>
+      <span id="time">0:00</span>
+    </button>
+    <div class="sep"></div>
+    <button aria-label="Pause" class="icon" disabled id="pause" title="Pause" type="button">
+      <svg fill="none" id="pauseIcon" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" /><path d="M10 9v6M14 9v6" /></svg>
+      <svg class="off" fill="none" id="playIcon" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" /><path d="M10.2 8.8v6.4l5-3.2z" fill="currentColor" /></svg>
+    </button>
+    <button aria-label="Restart" class="icon" disabled id="restart" title="Restart" type="button">
+      <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" /><path d="M6.6 3v3.8h3.8" /></svg>
+    </button>
+    <button aria-label="Delete" class="icon" id="discard" title="Delete" type="button">
+      <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.8c0-.6.4-1 1-1h3c.6 0 1 .4 1 1v1.7M6.5 6.5l.9 12.3c.1.8.7 1.4 1.5 1.4h6.2c.8 0 1.4-.6 1.5-1.4l.9-12.3M10 10.5v6M14 10.5v6" /></svg>
+    </button>
+  </div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+  const body = document.body;
+  const stopBtn = $('stop');
+  const pauseBtn = $('pause');
+  const restartBtn = $('restart');
+  const shortcut = q.get('shortcut');
+  stopBtn.title = `Stop and edit (${shortcut})`;
+  $('hint').textContent = `${shortcut} stops`;
+
+  let recorder = null;
+  let stream = null;
+  let elapsed = 0;
+  let since = null;
+  let timer = null;
+  let stopping = false;
+  let countdownRun = 0;
+  /** macOS: Castfy's native recorder records, not this window. */
+  let native = q.get('native') === '1';
+  /** How long the bar stays hidden once recording starts. */
+  const CLEAN_MS = 350;
+
+  const clock = (ms) => {
+    const s = Math.floor(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const tick = () => {
+    $('time').textContent = clock(elapsed + (since == null ? 0 : Date.now() - since));
+  };
+  const setButtons = (on) => {
+    for (const b of [stopBtn, pauseBtn, restartBtn]) b.disabled = !on;
+  };
+
+  async function capture() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          mandatory: {
+            chromeMediaSource: 'desktop',
+            chromeMediaSourceId: q.get('source'),
+            maxWidth: Number(q.get('width')) || 3840,
+            maxHeight: Number(q.get('height')) || 2160,
+            maxFrameRate: 30,
+          },
+        },
+      });
+      return true;
+    } catch (error) {
+      window.bar.failed(`Castfy could not record the screen (${error.message}).`);
+      return false;
+    }
+  }
+
+  /** 3, 2, 1 in the middle of the screen, then the pill. False when cancelled. */
+  async function countdown() {
+    const run = ++countdownRun;
+    body.className = '';
+    window.bar.mode('countdown');
+    for (const n of [3, 2, 1]) {
+      if (run !== countdownRun) return false;
+      const count = $('count');
+      count.textContent = String(n);
+      count.classList.remove('tick');
+      void count.offsetWidth;
+      count.classList.add('tick');
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    if (run !== countdownRun) return false;
+    // Out of sight for the first moment of the recording: a clean frame of the
+    // screen, to cover the bar with if the system records it anyway.
+    window.bar.mode('hidden');
+    body.className = 'recording';
+    return true;
+  }
+
+  /** The timer and buttons once the recording has its first frame. */
+  function began(rec) {
+    setTimeout(() => {
+      if (recorder === rec && !stopping) window.bar.mode('pill');
+    }, CLEAN_MS);
+    setButtons(true);
+    clearInterval(timer);
+    timer = setInterval(tick, 250);
+    tick();
+  }
+
+  /**
+   * The native recorder, behind the same few calls as a MediaRecorder:
+   * pause and resume reach it through the main process (bar.paused/resumed),
+   * and Stop finishes the file there (bar.stopped).
+   */
+  function nativeRecorder() {
+    const rec = {
+      state: 'recording',
+      discarded: false,
+      pending: Promise.resolve(),
+      pause() { rec.state = 'paused'; },
+      resume() { rec.state = 'recording'; },
+      stop() {
+        rec.state = 'inactive';
+        if (!rec.discarded) window.bar.stopped(Date.now());
+      },
+    };
+    return rec;
+  }
+
+  async function record() {
+    if (!(await countdown())) return;
+    if (native) {
+      const run = countdownRun;
+      const result = await window.bar.nativeStart();
+      if (run !== countdownRun) return;
+      if (result.ok) {
+        elapsed = 0;
+        stopping = false;
+        since = result.epoch;
+        recorder = nativeRecorder();
+        began(recorder);
+        return;
+      }
+      if (!result.fallback) return;
+      // It could not start: this window records after all.
+      native = false;
+      if (!(await capture())) return;
+    }
+    const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) =>
+      MediaRecorder.isTypeSupported(t)
+    );
+    elapsed = 0;
+    since = null;
+    stopping = false;
+    tick();
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
+    recorder = rec;
+    let writes = Promise.resolve();
+    rec.ondataavailable = (e) => {
+      if (e.data.size === 0 || rec.discarded) return;
+      // In order: each chunk is read before the next is sent.
+      writes = writes.then(async () => window.bar.chunk(await e.data.arrayBuffer()));
+      rec.pending = writes;
+    };
+    rec.onstart = () => {
+      since = Date.now();
+      const { width, height } = stream.getVideoTracks()[0]?.getSettings() ?? {};
+      window.bar.started(since, { width, height });
+      began(rec);
+    };
+    rec.onstop = async () => {
+      await writes;
+      if (rec.discarded) return;
+      for (const t of stream.getTracks()) t.stop();
+      window.bar.stopped(Date.now());
+    };
+    rec.start(1000);
+  }
+
+  function stop() {
+    if (stopping || !recorder || recorder.state === 'inactive') return;
+    stopping = true;
+    clearInterval(timer);
+    body.classList.remove('paused');
+    body.classList.add('saving');
+    $('time').textContent = 'Saving';
+    setButtons(false);
+    recorder.stop();
+  }
+
+  pauseBtn.onclick = () => {
+    if (!recorder) return;
+    if (recorder.state === 'recording') {
+      recorder.pause();
+      elapsed += Date.now() - since;
+      since = null;
+      window.bar.paused(Date.now());
+      body.classList.add('paused');
+      pauseBtn.title = 'Resume';
+    } else if (recorder.state === 'paused') {
+      recorder.resume();
+      since = Date.now();
+      window.bar.resumed(since);
+      body.classList.remove('paused');
+      pauseBtn.title = 'Pause';
+    }
+    $('pauseIcon').classList.toggle('off', recorder.state === 'paused');
+    $('playIcon').classList.toggle('off', recorder.state !== 'paused');
+    tick();
+  };
+
+  // Throws this take away and counts down to a new one.
+  restartBtn.onclick = async () => {
+    if (!recorder || stopping) return;
+    const old = recorder;
+    old.discarded = true;
+    recorder = null;
+    clearInterval(timer);
+    setButtons(false);
+    body.classList.remove('paused');
+    $('pauseIcon').classList.remove('off');
+    $('playIcon').classList.add('off');
+    if (old.state !== 'inactive') old.stop();
+    // Every chunk of the old take reaches the main process before it is dropped.
+    await old.pending;
+    await window.bar.restart();
+    record();
+  };
+
+  stopBtn.onclick = stop;
+  const discard = () => {
+    stopping = true;
+    countdownRun++;
+    if (recorder) recorder.discarded = true;
+    try { recorder?.state !== 'inactive' && recorder?.stop(); } catch {}
+    for (const t of stream?.getTracks() ?? []) t.stop();
+    window.bar.cancel();
+  };
+  $('discard').onclick = discard;
+  $('skip').onclick = discard;
+  window.bar.onStop(() => (recorder ? stop() : discard()));
+
+  if (native) record();
+  else capture().then((ok) => ok && record());
+</script>
+</body>
+</html>

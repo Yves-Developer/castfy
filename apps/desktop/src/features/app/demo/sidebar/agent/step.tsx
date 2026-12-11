@@ -256,9 +256,12 @@ export function StepsTimeline({
   live = false,
   onChangeStep,
   onShowStep,
+  title = "Agent actions",
 }: {
   steps: AgentStep[];
   live?: boolean;
+  /** Whose steps these are: the agent's, or yours on a screen recording. */
+  title?: string;
   /** Opens the Agent view on the tool call behind a step. */
   onShowStep?: (step: AgentStep) => void;
   /** Offers "Change" on each step of a finished recording. */
@@ -277,7 +280,7 @@ export function StepsTimeline({
   return (
     <section className="space-y-3">
       <header className="flex items-center justify-between">
-        <h3 className="font-medium text-xs">Agent actions</h3>
+        <h3 className="font-medium text-xs">{title}</h3>
         {steps.length > 0 ? (
           <span className="text-[11px] text-muted-foreground tabular-nums">
             {steps.length} {steps.length === 1 ? "step" : "steps"}
@@ -288,7 +291,11 @@ export function StepsTimeline({
       {steps.length === 0 ? (
         <div className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-4 text-muted-foreground text-xs">
           {live ? <Loader2Icon className="size-3.5 animate-spin" /> : null}
-          {live ? "Opening the browser…" : "No actions recorded."}
+          {live
+            ? title === "Your actions"
+              ? "Your clicks and typing show here when you stop."
+              : "Opening the browser…"
+            : "No actions recorded."}
         </div>
       ) : (
         <ol className="relative before:absolute before:top-3 before:bottom-3 before:left-3 before:w-px before:bg-border">

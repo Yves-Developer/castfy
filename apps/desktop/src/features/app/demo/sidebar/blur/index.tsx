@@ -82,7 +82,9 @@ export function BlurTab() {
                     }
                     type="button"
                   >
-                    <span className="font-medium text-xs">Blur {i + 1}</span>
+                    <span className="w-full truncate font-medium text-xs">
+                      {box.label ? `Blur ${i + 1} · ${box.label}` : `Blur ${i + 1}`}
+                    </span>
                     <span className="text-[11px] text-muted-foreground tabular-nums">
                       {formatMs(box.startMs)} – {formatMs(box.endMs)}
                     </span>

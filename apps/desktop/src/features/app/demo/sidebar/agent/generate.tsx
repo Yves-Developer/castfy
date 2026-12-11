@@ -228,6 +228,7 @@ export function generateDemo(
       voice: params.get("voice") || null,
       change: params.get("change") || null,
       previousSteps: params.getAll("previousStep"),
+      mode: params.get("mode") || null,
     })
     .then((jobId: string) => {
       rememberActiveJob(jobId);
